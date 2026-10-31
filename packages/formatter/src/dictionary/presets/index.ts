@@ -34,8 +34,11 @@ export type {
   TextPresetConfig
 }
 
-/** 内置预设字典：key 为预设 id，value 为对应预设条目 */
-export interface BuiltinPresets {
+/**
+ * 内置预设字典：key 为预设 id，value 为对应预设条目
+ * 用 type 别名而非 interface：别名带隐式索引签名，可赋给合并字典类型（interface 缺索引签名会被拒）
+ */
+export type BuiltinPresets = {
   /** 文本 */
   text: PresetEntry<TextPresetConfig, string>
   /** 数字 */

@@ -27,3 +27,12 @@ export type {
   LinkPresetConfig,
   LinkPresetResult
 } from './dictionary/presets'
+export { createFormatter, default as formatter } from './create-formatter'
+export type {
+  DataTypeDictionary,
+  PresetDictionary,
+  LabelOverrides,
+  FormatterOptions,
+  PresetOption,
+  Formatter
+} from './create-formatter'

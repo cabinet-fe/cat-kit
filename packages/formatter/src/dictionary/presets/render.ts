@@ -6,16 +6,19 @@
 import type { PresetEntry } from '../../types'
 import { mergeConfig, toText } from './shared'
 
-/** 图片预设转换结果 */
-export interface ImagePresetResult {
+/**
+ * 图片预设转换结果
+ * 用 type 别名而非 interface：别名带隐式索引签名，可并入 Record<string, unknown> 形态的合并字典
+ */
+export type ImagePresetResult = {
   /** 图片地址，空值输出空串 */
   src: string
   /** 渲染尺寸（像素，正方形边长） */
   size: number
 }
 
-/** 链接预设转换结果 */
-export interface LinkPresetResult {
+/** 链接预设转换结果（同上，type 别名以并入合并字典） */
+export type LinkPresetResult = {
   /** 链接地址，空值输出空串 */
   href: string
   /** 显示文本，未配置时展示地址本身 */
