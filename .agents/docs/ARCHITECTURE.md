@@ -2,11 +2,11 @@
 
 ## 业务架构
 
-喵喵工具箱（cat-kit）是给业务项目用的 TypeScript 工具包集合，按目标环境拆成多个独立发布的 npm 包：通用（core / http / crypto）、浏览器（fe）、Node.js（be / cli），外加配套的 TS 配置预设（tsconfig）、VitePress 文档主题（vitepress-theme）、人类文档站（docs）和面向 AI 智能体检索的文档目录（agent-docs）。核心域是「统一 API、细粒度导出、轻依赖的工具函数与类」；没有服务端业务逻辑，npm 发布即交付。
+喵喵工具箱（cat-kit）是给业务项目用的 TypeScript 工具包集合，按目标环境拆成多个独立发布的 npm 包：通用（core / http / crypto / formatter）、浏览器（fe）、Node.js（be / cli），外加配套的 TS 配置预设（tsconfig）、VitePress 文档主题（vitepress-theme）、人类文档站（docs）和面向 AI 智能体检索的文档目录（agent-docs）。核心域是「统一 API、细粒度导出、轻依赖的工具函数与类」；没有服务端业务逻辑，npm 发布即交付。
 
 ## 技术架构
 
-Turborepo 编排的多包单体仓库，Bun workspaces 管依赖。每个库包用 tsdown 构建到 `dist`，同时以 `development` 导出条件暴露 `src` 源码（包内开发引用 `@cat-kit/<pkg>/src`）。`core` 是零外部依赖的底座，http / fe / be / vitepress-theme 依赖 core，docs 文档站（VitePress，含 vitepress-plugin-llms 生成面向 LLM 的输出）依赖几乎全部包。版本走 Changesets，发布由维护者触发、GitHub Actions 完成。`agent-docs/` 是面向 AI 智能体检索的文档目录（根入口 `index.md` → 包级 index → 主题文件，每篇带 `title` frontmatter，类型链接指向各包 `dist` 下 .d.ts），由维护者使用 `node --env-file=.env scripts/push-docs.mjs` 推送到文档服务（slug `cat-kit`）；原 `skills/cat-kit` 技能分发链已废弃。
+Turborepo 编排的多包单体仓库，Bun workspaces 管依赖。每个库包用 tsdown 构建到 `dist`，同时以 `development` 导出条件暴露 `src` 源码（包内开发引用 `@cat-kit/<pkg>/src`）。`core` 是零外部依赖的底座，http / fe / be / formatter / vitepress-theme 依赖 core，docs 文档站（VitePress，含 vitepress-plugin-llms 生成面向 LLM 的输出）依赖几乎全部包。版本走 Changesets，发布由维护者触发、GitHub Actions 完成。`agent-docs/` 是面向 AI 智能体检索的文档目录（根入口 `index.md` → 包级 index → 主题文件，每篇带 `title` frontmatter，类型链接指向各包 `dist` 下 .d.ts），由维护者使用 `node --env-file=.env scripts/push-docs.mjs` 推送到文档服务（slug `cat-kit`）；原 `skills/cat-kit` 技能分发链已废弃。
 
 ### 技术栈
 

@@ -4,10 +4,11 @@
 
 ```
 cat-kit/
-├── packages/              # 8 个独立发布的库包，各自 tsdown 构建到 dist
+├── packages/              # 9 个独立发布的库包，各自 tsdown 构建到 dist
 │   ├── core/              # @cat-kit/core — 零外部依赖核心工具（data / data-structure / date / env / optimize / pattern）
 │   ├── http/              # @cat-kit/http — 插件架构 HTTP 客户端
 │   ├── crypto/            # @cat-kit/crypto — 随机 ID、摘要、加密等安全工具
+│   ├── formatter/         # @cat-kit/formatter — 无头数据格式化（数据类型/预设字典 + createFormatter 工厂）
 │   ├── fe/                # @cat-kit/fe — 浏览器工具（storage / virtualizer / web-api / file / tween）
 │   ├── be/                # @cat-kit/be — Node 工具（fs / logger / cache / config / net / scheduler / system）
 │   ├── cli/               # @cat-kit/cli — 命令行工具（bin: cat-cli）
@@ -28,6 +29,7 @@ cat-kit/
 | core | packages/core | 零依赖通用工具：数组/对象/字符串/类型、Tree/Forest、Dater 日期、环境判断、防抖节流等优化、常用模式 | src/index.ts |
 | http | packages/http | 插件架构 HTTP 客户端（HttpClient + 插件体系） | src/index.ts |
 | crypto | packages/crypto | 随机 ID、摘要、加密等安全工具 | src/index.ts |
+| formatter | packages/formatter | 无头数据格式化：数据类型/格式化预设静态字典、createFormatter 工厂与默认实例、不可变扩展，复用 core 数字/日期原语 | src/index.ts |
 | fe | packages/fe | 浏览器工具：存储、虚拟滚动 Virtualizer、Web API 封装、文件处理、tween | src/index.ts |
 | be | packages/be | Node 工具：fs、logger、cache、config、net、scheduler、system | src/index.ts |
 | cli | packages/cli | 命令行工具（cat-cli：提交信息校验等） | src/cli.ts |
@@ -42,6 +44,7 @@ cat-kit/
 ```mermaid
 graph TD
   http --> core
+  formatter --> core
   fe --> core
   be --> core
   vitepress-theme --> core
