@@ -42,6 +42,7 @@ const PACKAGE_DOCS: PackageDocConfig[] = [
   { name: 'core', sidebarText: '核心工具', navText: '核心库', order: 10 },
   { name: 'http', sidebarText: 'HTTP 请求', navText: 'HTTP请求', order: 20 },
   { name: 'crypto', sidebarText: '安全工具', navText: '安全', order: 30 },
+  { name: 'formatter', sidebarText: '数据格式化', navText: '格式化', order: 35 },
   { name: 'fe', sidebarText: '前端工具', navText: '前端', order: 40 },
   { name: 'be', sidebarText: '后端工具', navText: '后端', order: 50 },
   { name: 'cli', sidebarText: 'CLI 工具', navText: 'CLI工具', order: 60 },
