@@ -12,3 +12,18 @@ export type {
   DataTypeEntry,
   PresetEntry
 } from './types'
+
+export { builtinDataTypes } from './dictionary/data-types'
+export { builtinPresets } from './dictionary/presets'
+export type {
+  BuiltinPresets,
+  TextPresetConfig,
+  TagsPresetConfig,
+  NumberPresetConfig,
+  PercentPresetConfig,
+  DatePresetConfig,
+  ImagePresetConfig,
+  ImagePresetResult,
+  LinkPresetConfig,
+  LinkPresetResult
+} from './dictionary/presets'
