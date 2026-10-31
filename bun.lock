@@ -97,6 +97,16 @@
         "@cat-kit/tsconfig": "workspace:*",
       },
     },
+    "packages/formatter": {
+      "name": "@cat-kit/formatter",
+      "version": "1.0.0",
+      "dependencies": {
+        "@cat-kit/core": "workspace:^",
+      },
+      "devDependencies": {
+        "@cat-kit/tsconfig": "workspace:*",
+      },
+    },
     "packages/http": {
       "name": "@cat-kit/http",
       "version": "1.2.1",
@@ -177,6 +187,8 @@
     "@cat-kit/docs": ["@cat-kit/docs@workspace:docs"],
 
     "@cat-kit/fe": ["@cat-kit/fe@workspace:packages/fe"],
+
+    "@cat-kit/formatter": ["@cat-kit/formatter@workspace:packages/formatter"],
 
     "@cat-kit/http": ["@cat-kit/http@workspace:packages/http"],
 

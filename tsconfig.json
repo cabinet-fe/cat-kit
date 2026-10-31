@@ -8,6 +8,7 @@
     { "path": "./packages/core/tsconfig.json" },
     { "path": "./packages/crypto/tsconfig.json" },
     { "path": "./packages/fe/tsconfig.json" },
+    { "path": "./packages/formatter/tsconfig.json" },
     { "path": "./packages/http/tsconfig.json" },
     { "path": "./tsconfig.test.json" },
     { "path": "./packages/vitepress-theme/tsconfig.json" },

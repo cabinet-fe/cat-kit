@@ -1,0 +1,34 @@
+{
+  "name": "@cat-kit/formatter",
+  "version": "1.0.0",
+  "description": "无头数据格式化",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cabinet-fe/cat-kit"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "lint": "bunx oxlint .",
+    "test": "bunx vitest run",
+    "typecheck": "bunx tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@cat-kit/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@cat-kit/tsconfig": "workspace:*"
+  }
+}
