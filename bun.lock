@@ -46,7 +46,7 @@
     },
     "packages/be": {
       "name": "@cat-kit/be",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
         "chalk": "^5.6.2",
@@ -73,7 +73,7 @@
     },
     "packages/core": {
       "name": "@cat-kit/core",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "devDependencies": {
         "@cat-kit/tsconfig": "workspace:*",
         "@types/big.js": "^7.0.0",
@@ -89,7 +89,7 @@
     },
     "packages/fe": {
       "name": "@cat-kit/fe",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
       },
@@ -109,7 +109,7 @@
     },
     "packages/http": {
       "name": "@cat-kit/http",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
       },

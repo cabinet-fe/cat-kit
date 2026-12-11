@@ -1,5 +1,12 @@
 # @cat-kit/http
 
+## 1.2.2
+
+### Patch Changes
+
+- Updated dependencies [68baad1]
+  - @cat-kit/core@1.2.2
+
 ## 1.2.1
 
 ### Patch Changes
