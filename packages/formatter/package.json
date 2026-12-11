@@ -1,6 +1,7 @@
 {
   "name": "@cat-kit/formatter",
   "version": "1.0.0",
+  "private": true,
   "description": "无头数据格式化",
   "repository": {
     "type": "git",
