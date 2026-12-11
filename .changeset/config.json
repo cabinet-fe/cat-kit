@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@cat-kit/docs"]
+  "ignore": ["@cat-kit/docs", "@cat-kit/formatter"]
 }
