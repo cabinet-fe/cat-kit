@@ -18,6 +18,22 @@ const forest = new Forest({ data: [{ id: 1 }, { id: 2 }] })
 console.log(root.isLeaf, manager.flatten().length, forest.size)
 ```
 
+子节点字段不是 `children` 时，用 `childrenKey` 指定原始数据上的字段名。传入 `createNode` 时，构建出的节点子节点统一挂在 `children` 上，遍历、查找与可见系列方法都按节点的 `children` 读取：
+
+```typescript
+import { Forest, ForestNode } from '@cat-kit/core'
+
+const forest = new Forest({
+  data: [{ id: 1, sub: [{ id: 2 }] }],
+  childrenKey: 'sub',
+  createNode: (data, index, depth, forest, parent) =>
+    new ForestNode(data, index, depth, forest, parent)
+})
+
+forest.size // 2
+forest.flatten().map((n) => n.data.id) // [1, 2]
+```
+
 ## API参考
 
 本节按模块列出 API 签名、参数、返回值与使用示例。

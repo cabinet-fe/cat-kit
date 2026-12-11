@@ -140,6 +140,79 @@ describe('森林结构', () => {
       expect(forest.roots[0]!.children).toHaveLength(1)
     })
 
+    describe('createNode 搭配自定义 childrenKey', () => {
+      type SubItem = { id: number; sub?: SubItem[] }
+      type SubForest = Forest<SubItem, ForestNode<SubItem>>
+
+      const data: SubItem[] = [
+        { id: 1, sub: [{ id: 11, sub: [{ id: 111 }] }, { id: 12 }] },
+        { id: 2, sub: [{ id: 21 }] }
+      ]
+      const depthFirstIds = [1, 11, 111, 12, 2, 21]
+
+      function createSubForest(): SubForest {
+        return new Forest<SubItem, ForestNode<SubItem>>({
+          data,
+          childrenKey: 'sub',
+          createNode: (d, index, depth, forest, parent) =>
+            new ForestNode(d, index, depth, forest, parent)
+        })
+      }
+
+      const ids = (nodes: ForestNode<SubItem>[]) => nodes.map((n) => n.data.id)
+
+      it('不传 createNode 时按 childrenKey 遍历原始数据', () => {
+        const forest = new Forest({ data, childrenKey: 'sub' })
+
+        expect(forest.size).toBe(6)
+        expect(forest.flatten().map((n) => n.id)).toEqual(depthFirstIds)
+      })
+
+      it('dfs / bfs / flatten 应覆盖所有子孙节点', () => {
+        const forest = createSubForest()
+        const dfsIds: number[] = []
+        const bfsIds: number[] = []
+
+        forest.dfs((node) => {
+          dfsIds.push(node.data.id)
+        })
+        forest.bfs((node) => {
+          bfsIds.push(node.data.id)
+        })
+
+        expect(dfsIds).toEqual(depthFirstIds)
+        expect(bfsIds).toEqual([1, 11, 12, 111, 2, 21])
+        expect(ids(forest.flatten())).toEqual(depthFirstIds)
+      })
+
+      it('find / findAll / getLeaves 应命中子孙节点', () => {
+        const forest = createSubForest()
+
+        expect(forest.find((node) => node.data.id === 21)?.data.id).toBe(21)
+        expect(ids(forest.findAll((node) => node.data.id !== 1))).toEqual([11, 111, 12, 2, 21])
+        expect(ids(forest.getLeaves())).toEqual([111, 12, 21])
+      })
+
+      it('size / getMaxDepth 应统计所有子孙节点', () => {
+        const forest = createSubForest()
+
+        expect(forest.size).toBe(6)
+        expect(forest.getMaxDepth()).toBe(2)
+      })
+
+      it('可见系列方法应读到子孙节点', () => {
+        const forest = createSubForest()
+        const root = forest.roots[0]!
+
+        expect(ids(forest.flattenVisible(() => false))).toEqual([1, 2])
+        expect(ids(forest.flattenVisible((n) => n.data.id === 1))).toEqual([1, 11, 12, 2])
+        expect(ids(forest.flattenVisible(() => true))).toEqual(depthFirstIds)
+        expect(ids(forest.getVisibleDescendants(root, () => false))).toEqual([11, 12])
+        expect(ids(forest.getVisibleDescendants(root, () => true))).toEqual([11, 111, 12])
+        expect(forest.getVisibleDescendantCount(root, () => true)).toBe(3)
+      })
+    })
+
     describe('dfs 方法', () => {
       it('应该深度优先遍历所有树', () => {
         const data: DataItem[] = [

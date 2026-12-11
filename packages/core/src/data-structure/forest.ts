@@ -108,7 +108,10 @@ export interface ForestOptionsWithCreator<
  */
 export class Forest<T extends Obj, Node extends Obj = T> {
   roots: Node[] = []
+  /** 原始数据上存放子节点的字段名，仅构建时读取 */
   protected childrenKey: string
+  /** 节点上存放子节点的字段名，遍历时读取 */
+  protected nodeChildrenKey: string
   protected nodeCreator?: ForestNodeCreator<T, Node>
 
   constructor(options: ForestOptionsBase<T>)
@@ -119,11 +122,14 @@ export class Forest<T extends Obj, Node extends Obj = T> {
 
     if ('createNode' in options) {
       this.nodeCreator = options.createNode
+      // 构建出的节点子节点固定挂在 children 上
+      this.nodeChildrenKey = 'children'
       this.roots = data.map((item, index) => {
         return this.buildTree(item, index)
       })
     } else {
       // 无 createNode 时，直接使用原始数据
+      this.nodeChildrenKey = childrenKey
       this.roots = data as unknown as Node[]
     }
   }
@@ -177,7 +183,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    */
   dfs(callback: (node: Node, index: number, parent?: Node) => void | boolean): void {
     for (const root of this.roots) {
-      dfs(root, callback, this.childrenKey)
+      dfs(root, callback, this.nodeChildrenKey)
     }
   }
 
@@ -187,7 +193,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    */
   bfs(callback: (node: Node, index: number, parent?: Node) => void | boolean): void {
     for (const root of this.roots) {
-      bfs(root, callback, this.childrenKey)
+      bfs(root, callback, this.nodeChildrenKey)
     }
   }
 
@@ -221,7 +227,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
             return true
           }
         },
-        this.childrenKey
+        this.nodeChildrenKey
       )
       if (found) return found
     }
@@ -247,7 +253,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    */
   getLeaves(): Node[] {
     return this.findAll((node) => {
-      const children = (node as Record<string, unknown>)[this.childrenKey]
+      const children = (node as Record<string, unknown>)[this.nodeChildrenKey]
       return !Array.isArray(children) || children.length === 0
     })
   }
@@ -285,9 +291,9 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    * @returns 可见后代节点数组（深度优先顺序）
    */
   getVisibleDescendants(node: Node, isExpanded: (node: Node) => boolean): Node[] {
-    const { childrenKey } = this
+    const { nodeChildrenKey } = this
     const result: Node[] = []
-    const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+    const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
 
     if (!Array.isArray(children) || !children.length) return result
 
@@ -300,7 +306,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
       const cur = stack.pop()!
       result.push(cur)
 
-      const curChildren = (cur as Record<string, unknown>)[childrenKey] as Node[] | undefined
+      const curChildren = (cur as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
       if (Array.isArray(curChildren) && curChildren.length && isExpanded(cur)) {
         for (let i = curChildren.length - 1; i >= 0; i--) {
           stack.push(curChildren[i]!)
@@ -319,9 +325,9 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    * @returns 可见后代节点数量
    */
   getVisibleDescendantCount(node: Node, isExpanded: (node: Node) => boolean): number {
-    const { childrenKey } = this
+    const { nodeChildrenKey } = this
     let count = 0
-    const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+    const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
 
     if (!Array.isArray(children) || !children.length) return count
 
@@ -334,7 +340,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
       const cur = stack.pop()!
       count++
 
-      const curChildren = (cur as Record<string, unknown>)[childrenKey] as Node[] | undefined
+      const curChildren = (cur as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
       if (Array.isArray(curChildren) && curChildren.length && isExpanded(cur)) {
         for (let i = curChildren.length - 1; i >= 0; i--) {
           stack.push(curChildren[i]!)
@@ -352,7 +358,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
    * @returns 可见节点数组（深度优先顺序）
    */
   flattenVisible(isExpanded: (node: Node) => boolean): Node[] {
-    const { childrenKey, roots } = this
+    const { nodeChildrenKey, roots } = this
     const result: Node[] = []
 
     for (const root of roots) {
@@ -362,7 +368,7 @@ export class Forest<T extends Obj, Node extends Obj = T> {
         const node = stack.pop()!
         result.push(node)
 
-        const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+        const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
         if (Array.isArray(children) && children.length && isExpanded(node)) {
           for (let i = children.length - 1; i >= 0; i--) {
             stack.push(children[i]!)

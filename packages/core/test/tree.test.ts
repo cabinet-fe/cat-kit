@@ -378,6 +378,69 @@ describe('树结构', () => {
       expect(tree.root.children).toHaveLength(2)
     })
 
+    describe('createNode 搭配自定义 childrenKey', () => {
+      const data: ItemTreeData = { id: 1, items: [{ id: 11, items: [{ id: 111 }] }, { id: 12 }] }
+      const depthFirstIds = [1, 11, 111, 12]
+
+      function createItemTree() {
+        return new TreeManager<ItemTreeData, ItemTreeNode>(data, {
+          createNode: (d, index, depth, parent) =>
+            new TreeNode<ItemTreeData, any>(d, index, depth, parent as any) as ItemTreeNode,
+          childrenKey: 'items'
+        })
+      }
+
+      const ids = (nodes: ItemTreeNode[]) => nodes.map((n) => n.data.id)
+
+      it('不传 createNode 时按 childrenKey 遍历原始数据', () => {
+        const tree = new TreeManager(data, { childrenKey: 'items' })
+
+        expect(tree.flatten().map((n) => n.id)).toEqual(depthFirstIds)
+      })
+
+      it('dfs / bfs / flatten 应覆盖所有子孙节点', () => {
+        const tree = createItemTree()
+        const dfsIds: number[] = []
+        const bfsIds: number[] = []
+
+        tree.dfs((node) => {
+          dfsIds.push(node.data.id)
+        })
+        tree.bfs((node) => {
+          bfsIds.push(node.data.id)
+        })
+
+        expect(dfsIds).toEqual(depthFirstIds)
+        expect(bfsIds).toEqual([1, 11, 12, 111])
+        expect(ids(tree.flatten())).toEqual(depthFirstIds)
+      })
+
+      it('find / findAll / getLeaves / getNodesAtDepth 应命中子孙节点', () => {
+        const tree = createItemTree()
+
+        expect(tree.find((node) => node.data.id === 111)?.data.id).toBe(111)
+        expect(ids(tree.findAll((node) => node.data.id !== 1))).toEqual([11, 111, 12])
+        expect(ids(tree.getLeaves())).toEqual([111, 12])
+        expect(ids(tree.getNodesAtDepth(2))).toEqual([111])
+      })
+
+      it('getMaxDepth 应统计所有子孙节点', () => {
+        expect(createItemTree().getMaxDepth()).toBe(2)
+      })
+
+      it('可见系列方法应读到子孙节点', () => {
+        const tree = createItemTree()
+        const { root } = tree
+
+        expect(ids(tree.flattenVisible(() => false))).toEqual([1])
+        expect(ids(tree.flattenVisible((n) => n.data.id === 1))).toEqual([1, 11, 12])
+        expect(ids(tree.flattenVisible(() => true))).toEqual(depthFirstIds)
+        expect(ids(tree.getVisibleDescendants(root, () => false))).toEqual([11, 12])
+        expect(ids(tree.getVisibleDescendants(root, () => true))).toEqual([11, 111, 12])
+        expect(tree.getVisibleDescendantCount(root, () => true)).toBe(3)
+      })
+    })
+
     describe('dfs 方法', () => {
       it('应该深度优先遍历', () => {
         const data: DataItem = { id: 1, children: [{ id: 2, children: [{ id: 4 }] }, { id: 3 }] }

@@ -390,7 +390,10 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
   }
 
   protected nodeCreator?: NodeCreator<T, Node>
+  /** 原始数据上存放子节点的字段名，仅构建时读取 */
   protected childrenKey = 'children'
+  /** 节点上存放子节点的字段名，遍历时读取 */
+  protected nodeChildrenKey = 'children'
 
   /**
    * 构造函数 - 不使用 createNode
@@ -409,6 +412,8 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
       this.nodeCreator = options.createNode
       this._root = this.buildTree(data)
     } else {
+      // 不传 createNode 时节点就是原始数据，两者共用同一个子节点字段
+      this.nodeChildrenKey = this.childrenKey
       this._root = data as unknown as Node
     }
   }
@@ -461,7 +466,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    * @param callback - 回调函数，返回 true 时提前终止
    */
   dfs(callback: (node: Node, index: number, parent?: Node) => void | boolean): void {
-    dfs(this.root, callback, this.childrenKey)
+    dfs(this.root, callback, this.nodeChildrenKey)
   }
 
   /**
@@ -469,7 +474,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    * @param callback - 回调函数，返回 true 时提前终止
    */
   bfs(callback: (node: Node, index: number, parent?: Node) => void | boolean): void {
-    bfs(this.root, callback, this.childrenKey)
+    bfs(this.root, callback, this.nodeChildrenKey)
   }
 
   /**
@@ -487,7 +492,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
           result.push(node)
         }
       },
-      this.childrenKey
+      this.nodeChildrenKey
     )
 
     return result
@@ -508,7 +513,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
           return true // 提前终止
         }
       },
-      this.childrenKey
+      this.nodeChildrenKey
     )
     return found
   }
@@ -527,7 +532,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
           result.push(node)
         }
       },
-      this.childrenKey
+      this.nodeChildrenKey
     )
     return result
   }
@@ -537,7 +542,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    */
   getLeaves(): Node[] {
     return this.findAll((node) => {
-      const children = (node as Record<string, unknown>)[this.childrenKey]
+      const children = (node as Record<string, unknown>)[this.nodeChildrenKey]
       return !Array.isArray(children) || children.length === 0
     })
   }
@@ -563,7 +568,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
           maxDepth = nodeDepth
         }
       },
-      this.childrenKey
+      this.nodeChildrenKey
     )
     return maxDepth
   }
@@ -581,9 +586,9 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    * flatList.splice(nodeIndex + 1, 0, ...descendants)
    */
   getVisibleDescendants(node: Node, isExpanded: (node: Node) => boolean): Node[] {
-    const { childrenKey } = this
+    const { nodeChildrenKey } = this
     const result: Node[] = []
-    const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+    const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
 
     if (!Array.isArray(children) || !children.length) return result
 
@@ -596,7 +601,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
       const cur = stack.pop()!
       result.push(cur)
 
-      const curChildren = (cur as Record<string, unknown>)[childrenKey] as Node[] | undefined
+      const curChildren = (cur as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
       if (Array.isArray(curChildren) && curChildren.length && isExpanded(cur)) {
         for (let i = curChildren.length - 1; i >= 0; i--) {
           stack.push(curChildren[i]!)
@@ -620,9 +625,9 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    * flatList.splice(nodeIndex + 1, count)
    */
   getVisibleDescendantCount(node: Node, isExpanded: (node: Node) => boolean): number {
-    const { childrenKey } = this
+    const { nodeChildrenKey } = this
     let count = 0
-    const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+    const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
 
     if (!Array.isArray(children) || !children.length) return count
 
@@ -635,7 +640,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
       const cur = stack.pop()!
       count++
 
-      const curChildren = (cur as Record<string, unknown>)[childrenKey] as Node[] | undefined
+      const curChildren = (cur as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
       if (Array.isArray(curChildren) && curChildren.length && isExpanded(cur)) {
         for (let i = curChildren.length - 1; i >= 0; i--) {
           stack.push(curChildren[i]!)
@@ -657,7 +662,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
    * const flatList = tree.flattenVisible(n => n.expanded)
    */
   flattenVisible(isExpanded: (node: Node) => boolean): Node[] {
-    const { childrenKey } = this
+    const { nodeChildrenKey } = this
     const result: Node[] = []
 
     const stack: Node[] = [this.root]
@@ -666,7 +671,7 @@ export class TreeManager<T extends Obj, Node extends Obj = T> {
       const node = stack.pop()!
       result.push(node)
 
-      const children = (node as Record<string, unknown>)[childrenKey] as Node[] | undefined
+      const children = (node as Record<string, unknown>)[nodeChildrenKey] as Node[] | undefined
       if (Array.isArray(children) && children.length && isExpanded(node)) {
         for (let i = children.length - 1; i >= 0; i--) {
           stack.push(children[i]!)

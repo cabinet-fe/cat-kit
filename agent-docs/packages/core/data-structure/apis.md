@@ -144,7 +144,7 @@ export declare class Forest<T extends Obj, Node extends Obj = T> {
 | 参数 | 类型 | 默认 | 必填 | 约束 |
 | --- | --- | --- | :---: | --- |
 | `data`（`dfs` / `bfs`） | `T`（单个对象） | — | 是 | 根节点；子节点字段由 `childrenKey` 指定且必须是数组 |
-| `childrenKey` | `string` | `'children'` | 否 | 全部 API 共用；子节点字段值不是数组时按无子节点处理 |
+| `childrenKey` | `string` | `'children'` | 否 | 仅指定原始数据上的子节点字段，字段值不是数组时按无子节点处理；不传 `createNode` 时节点即原始数据，遍历按该字段读取；传 `createNode` 时构建出的节点子节点固定挂在 `children`，遍历不受 `childrenKey` 影响 |
 | `cb` / `callback` | `(node, index, parent?) => void \| boolean` | — | 是 | `index` 是节点在兄弟中的序号；返回 `true` 终止（`Forest` 只终止当前一棵树） |
 | `createNode` | `NodeCreator` / `ForestNodeCreator` | — | 否 | 传入后节点由该函数创建；`index` / `depth` / `parent`（森林还有 `forest`）由构建过程注入 |
 | `filter`（`flatten`） | `(node) => boolean` | — | 否 | 返回 `false` 跳过该节点，但继续遍历其子节点 |
@@ -237,3 +237,4 @@ console.log(forest.roots[0]!.index) // => 0（剩余根已重排 index）
 > - `Forest` 构造入参是单个配置对象 `{ data, childrenKey?, createNode? }`，不是 `(roots, options)` 两个参数。
 > - 遍历回调返回 `true` 才终止；返回其他真值（如非空字符串）不终止，这是与 lodash `forEach` 不同的约定。
 > - `flatten(filter)` 跳过节点但继续遍历其子节点；要连子树一起裁剪时在 `isExpanded` / 自定义遍历里处理。
+> - v1.2.2 起，同时传 `childrenKey` 与 `createNode` 时，`childrenKey` 只用于读取原始数据上的子节点字段，构建出的节点子节点固定挂在节点的 `children` 上，`dfs` / `bfs` / `flatten` / `find` / `findAll` / `getLeaves` / `getMaxDepth`（`Forest` 还有 `size`）与 `flattenVisible` / `getVisibleDescendants` / `getVisibleDescendantCount` 全部按 `children` 读取；v1.2.2 之前这些方法按 `childrenKey` 读取节点，`childrenKey` 不是 `'children'` 时读不到任何子孙节点（只能看到根节点）。
