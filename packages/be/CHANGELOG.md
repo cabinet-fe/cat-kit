@@ -1,5 +1,16 @@
 # @cat-kit/be
 
+## 1.3.0
+
+### Patch Changes
+
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [6675dba]
+  - @cat-kit/core@1.3.0
+
 ## 1.2.2
 
 ### Patch Changes

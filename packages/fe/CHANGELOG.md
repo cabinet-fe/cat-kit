@@ -1,5 +1,21 @@
 # @cat-kit/fe
 
+## 1.3.0
+
+### Patch Changes
+
+- 6675dba: 修复跨端类型检查报错：
+
+  - `@cat-kit/core`：修复在浏览器或 Node 端以源码方式引入时，`transform`、`env` 模块因引用未声明的 `Buffer`、`process`、`window`、`navigator` 全局而报类型错误。
+  - `@cat-kit/fe`：修复 `Virtualizer` 调用 `writeScroll` 时传入可选 `behavior` 导致的类型错误。
+
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [44b066f]
+- Updated dependencies [6675dba]
+  - @cat-kit/core@1.3.0
+
 ## 1.2.2
 
 ### Patch Changes

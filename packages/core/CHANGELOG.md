@@ -1,5 +1,21 @@
 # @cat-kit/core
 
+## 1.3.0
+
+### Minor Changes
+
+- 44b066f: 新增不可变链式高精度十进制数 `Decimal`（同时导出类型 `DecimalInput`）与 `$n.decimal(v)` 工厂：支持四则运算、`neg` / `abs`、比较运算，以及基于十进制字符串的 `toFixed` / `currency` 格式化；`$n.plus`、`$n.minus`、`$n.sum`、`$n.div` 支持 `Decimal` 入参，`$n.mul` 支持多个乘数连乘。同时导出 `CurrencyType` 类型。
+
+### Patch Changes
+
+- 44b066f: 修复高精度运算的精度与边界行为：`$n.div` 在极小数与舍入场景保持精度，`$n.plus` 含 `NaN` 时返回 `NaN`，除数为 `0` / `-0` 时遵循 JS 有符号零语义返回 `±Infinity` 或 `NaN`。
+- 44b066f: 修复 `$n.calc` 对一元正负号的处理（支持 `2 * -(1 + 2)`、`--1` 等写法），并在中间计算中保持高精度（如 `1 / 3 * 3` 返回 `1`）；对残缺科学计数法、重复小数点等非法数字格式抛出错误。
+- 44b066f: 修复数字与货币格式化的边界输出：`n(x).fixed` 与 `Decimal.toFixed` 支持任意位精度并自动展开科学计数法，`CNY` 对 `1e21` 等大数输出完整千分位，`NaN` / `±Infinity` 保留原样，舍入后为全零时不再输出负号。
+- 6675dba: 修复跨端类型检查报错：
+
+  - `@cat-kit/core`：修复在浏览器或 Node 端以源码方式引入时，`transform`、`env` 模块因引用未声明的 `Buffer`、`process`、`window`、`navigator` 全局而报类型错误。
+  - `@cat-kit/fe`：修复 `Virtualizer` 调用 `writeScroll` 时传入可选 `behavior` 导致的类型错误。
+
 ## 1.2.2
 
 ### Patch Changes

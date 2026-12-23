@@ -46,7 +46,7 @@
     },
     "packages/be": {
       "name": "@cat-kit/be",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
         "chalk": "^5.6.2",
@@ -73,7 +73,7 @@
     },
     "packages/core": {
       "name": "@cat-kit/core",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "devDependencies": {
         "@cat-kit/tsconfig": "workspace:*",
         "@types/big.js": "^7.0.0",
@@ -89,7 +89,7 @@
     },
     "packages/fe": {
       "name": "@cat-kit/fe",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
       },
@@ -109,7 +109,7 @@
     },
     "packages/http": {
       "name": "@cat-kit/http",
-      "version": "1.2.2",
+      "version": "1.3.0",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
       },
@@ -119,7 +119,7 @@
     },
     "packages/tsconfig": {
       "name": "@cat-kit/tsconfig",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "peerDependencies": {
         "@types/bun": ">=1.4.0",
         "@types/node": ">=24.0.0",
@@ -135,7 +135,7 @@
     },
     "packages/vitepress-theme": {
       "name": "@cat-kit/vitepress-theme",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "dependencies": {
         "@cat-kit/core": "workspace:^",
         "@cat-kit/fe": "workspace:^",
