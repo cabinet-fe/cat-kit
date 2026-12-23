@@ -7,9 +7,7 @@ on:
       - 'packages/*/CHANGELOG.md'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: release
@@ -17,19 +15,17 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - name: 检出代码
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: 校验发布分支
-        run: |
-          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "手动发布仅允许从 main 触发，当前 ref: ${{ github.ref }}"
-            exit 1
-          fi
+          persist-credentials: false
 
       - name: 安装 Bun
         uses: oven-sh/setup-bun@v2
@@ -39,13 +35,14 @@ jobs:
       - name: 安装 Node.js（供 npm publish 使用）
         # 注意：不要设置 registry-url！它会写入含占位 NODE_AUTH_TOKEN 的 .npmrc，
         # npm 会优先使用该 token 而跳过 OIDC 交换，导致 E404 假报错（npm/cli#8730）
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: 安装 npm@11
         # 固定 11.x：trusted publishing 需要 >= 11.5.1；但 npm 12 改了 `npm info --json`
-        # 输出结构（object -> list），changesets 2.31 解析不了会误判所有包"未发布"
+        # 输出结构（object -> list），changesets 2.x 解析不了会误判所有包"未发布"
         run: npm install -g npm@11
 
       - name: 缓存 Bun 依赖

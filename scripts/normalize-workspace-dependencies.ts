@@ -57,6 +57,46 @@ function buildWorkspaceVersionMap(files: readonly PackageFile[]): Map<string, st
   return versionMap
 }
 
+function buildPrivatePackageSet(files: readonly PackageFile[]): Set<string> {
+  const privatePackages = new Set<string>()
+  for (const file of files) {
+    if (file.json.private === true && file.json.name) {
+      privatePackages.add(file.json.name)
+    }
+  }
+  return privatePackages
+}
+
+function removePrivateDevDependencies(
+  deps: Record<string, string> | undefined,
+  privatePackages: ReadonlySet<string>
+): string[] {
+  if (!deps) {
+    return []
+  }
+
+  const removed: string[] = []
+  for (const name of Object.keys(deps)) {
+    if (privatePackages.has(name)) {
+      delete deps[name]
+      removed.push(name)
+    }
+  }
+  return removed
+}
+
+function assertNoUnresolvedProtocols(file: PackageFile): void {
+  for (const field of DEP_FIELDS) {
+    const deps = file.json[field] as Record<string, string> | undefined
+    if (!deps) continue
+    for (const [name, spec] of Object.entries(deps)) {
+      if (spec.startsWith('workspace:') || spec.startsWith('catalog:')) {
+        throw new Error(`${file.relativePath} 的 ${field}.${name} 残留未展开协议: ${spec}`)
+      }
+    }
+  }
+}
+
 function resolveWorkspaceRange(spec: string, version: string): string {
   const raw = spec.slice('workspace:'.length)
 
@@ -106,6 +146,7 @@ function rewriteDependencyField(
 async function main(): Promise<void> {
   const files = await listPackageFiles()
   const versionMap = buildWorkspaceVersionMap(files)
+  const privatePackages = buildPrivatePackageSet(files)
   let rewrittenFiles = 0
 
   for (const file of files) {
@@ -116,14 +157,28 @@ async function main(): Promise<void> {
     const changesByField: string[] = []
 
     for (const field of DEP_FIELDS) {
-      const changes = rewriteDependencyField(
-        file.json[field] as PackageJson[DependencyField],
-        versionMap
-      )
+      const deps = file.json[field] as PackageJson[DependencyField]
+      if (field === 'devDependencies') {
+        const removed = removePrivateDevDependencies(deps, privatePackages)
+        if (removed.length > 0) {
+          changesByField.push(`devDependencies 移除私有包: ${removed.join(', ')}`)
+        }
+      } else if (deps) {
+        const privateDeps = Object.keys(deps).filter((name) => privatePackages.has(name))
+        if (privateDeps.length > 0) {
+          throw new Error(
+            `${file.relativePath} 的 ${field} 引用了私有包: ${privateDeps.join(', ')}`
+          )
+        }
+      }
+
+      const changes = rewriteDependencyField(deps, versionMap)
       if (changes.length > 0) {
         changesByField.push(`${field}: ${changes.join(', ')}`)
       }
     }
+
+    assertNoUnresolvedProtocols(file)
 
     if (changesByField.length === 0) {
       continue
