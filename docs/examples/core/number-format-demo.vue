@@ -94,7 +94,8 @@ import { ref, computed } from 'vue'
 
 const inputValue = ref('1234567.89')
 const formatType = ref('currency-cny')
-const precision = ref(2)
+const precision = ref<number | ''>(2)
+const precisionNum = computed(() => (typeof precision.value === 'number' ? precision.value : 0))
 
 const showPrecision = computed(() => {
   return [
@@ -117,17 +118,17 @@ const formattedResult = computed(() => {
   try {
     switch (formatType.value) {
       case 'currency-cny':
-        return n(numValue.value).currency('CNY', precision.value)
+        return n(numValue.value).currency('CNY', precisionNum.value)
       case 'currency-han':
-        return n(numValue.value).currency('CNY_HAN', precision.value)
+        return n(numValue.value).currency('CNY_HAN', precisionNum.value)
       case 'fixed':
-        return n(numValue.value).fixed(precision.value)
+        return n(numValue.value).fixed(precisionNum.value)
       case 'formatter-decimal': {
-        const formatter = $n.formatter({ style: 'decimal', precision: precision.value })
+        const formatter = $n.formatter({ style: 'decimal', precision: precisionNum.value })
         return formatter.format(numValue.value)
       }
       case 'formatter-percent': {
-        const formatter = $n.formatter({ style: 'percent', precision: precision.value })
+        const formatter = $n.formatter({ style: 'percent', precision: precisionNum.value })
         return formatter.format(numValue.value)
       }
       default:
@@ -141,15 +142,15 @@ const formattedResult = computed(() => {
 const codePreview = computed(() => {
   switch (formatType.value) {
     case 'currency-cny':
-      return `n(${numValue.value}).currency('CNY', ${precision.value})`
+      return `n(${numValue.value}).currency('CNY', ${precisionNum.value})`
     case 'currency-han':
-      return `n(${numValue.value}).currency('CNY_HAN', ${precision.value})`
+      return `n(${numValue.value}).currency('CNY_HAN', ${precisionNum.value})`
     case 'fixed':
-      return `n(${numValue.value}).fixed(${precision.value})`
+      return `n(${numValue.value}).fixed(${precisionNum.value})`
     case 'formatter-decimal':
-      return `$n.formatter({ style: 'decimal', precision: ${precision.value} }).format(${numValue.value})`
+      return `$n.formatter({ style: 'decimal', precision: ${precisionNum.value} }).format(${numValue.value})`
     case 'formatter-percent':
-      return `$n.formatter({ style: 'percent', precision: ${precision.value} }).format(${numValue.value})`
+      return `$n.formatter({ style: 'percent', precision: ${precisionNum.value} }).format(${numValue.value})`
     default:
       return ''
   }

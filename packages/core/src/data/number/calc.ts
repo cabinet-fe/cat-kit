@@ -1,51 +1,70 @@
 /**
  * 表达式计算引擎
- * 支持四则运算与括号，使用双栈法解决浮点精度问题
+ * 支持四则运算、括号与一元正负号，使用 Decimal 保证中间精度
  */
 
-import { Decimal } from './decimal'
+import { Decimal, POW10_NUM, sumDecimalValues, type DecimalInput } from './decimal'
 
 /** 词法单元类型 */
-type TokenType = 'NUMBER' | 'OP' | 'LPAREN' | 'RPAREN'
+type TokenType = 'NUMBER' | 'OP' | 'UNARY' | 'LPAREN' | 'RPAREN'
 
 /** 词法单元 */
 type Token = { type: TokenType; value: string }
 
+/** 是否为数字字符 */
+function isDigit(code: number): boolean {
+  return code >= 48 && code <= 57
+}
+
 /**
  * 从字符串中读取一个数字（支持小数、科学计数法）
  */
-function readNumber(source: string, start: number, prefix = ''): { value: string; next: number } {
-  let num = prefix
+function readNumber(source: string, start: number): { value: string; next: number } {
+  const len = source.length
   let i = start
-  let dotCount = (num.match(/\./g) || []).length
+  let sawDigit = false
 
-  while (i < source.length) {
-    const c = source[i]!
-    if (/[0-9]/.test(c)) {
-      num += c
-      i++
-      continue
-    }
-    if (c === '.') {
-      dotCount++
-      if (dotCount > 1) throw new Error(`Invalid number format: ${num + c}`)
-      num += c
-      i++
-      continue
-    }
-    if ((c === 'e' || c === 'E') && i + 1 < source.length && /[0-9+-]/.test(source[i + 1]!)) {
-      num += c
-      i++
-      if (source[i] === '+' || source[i] === '-') {
-        num += source[i]!
-        i++
-      }
-      continue
-    }
-    break
+  while (i < len && isDigit(source.charCodeAt(i))) {
+    sawDigit = true
+    i++
   }
 
-  return { value: num, next: i }
+  if (i < len && source.charCodeAt(i) === 46) {
+    i++
+    while (i < len && isDigit(source.charCodeAt(i))) {
+      sawDigit = true
+      i++
+    }
+  }
+
+  if (!sawDigit) {
+    throw new Error(`Invalid number format: ${source.slice(start, i + 1)}`)
+  }
+
+  if (i < len) {
+    const code = source.charCodeAt(i)
+    if (code === 101 || code === 69) {
+      i++
+      if (i < len) {
+        const sign = source.charCodeAt(i)
+        if (sign === 43 || sign === 45) i++
+      }
+      const expStart = i
+      while (i < len && isDigit(source.charCodeAt(i))) i++
+      if (i === expStart) {
+        throw new Error(`Invalid number format: ${source.slice(start, i)}`)
+      }
+    }
+  }
+
+  if (i < len) {
+    const code = source.charCodeAt(i)
+    if (code === 46 || code === 101 || code === 69) {
+      throw new Error(`Invalid number format: ${source.slice(start, i + 1)}`)
+    }
+  }
+
+  return { value: source.slice(start, i), next: i }
 }
 
 /**
@@ -53,67 +72,64 @@ function readNumber(source: string, start: number, prefix = ''): { value: string
  */
 function tokenize(expr: string): Token[] {
   const tokens: Token[] = []
+  const len = expr.length
   let i = 0
-  while (i < expr.length) {
-    const char = expr[i]
-    if (/\s/.test(char!)) {
+
+  while (i < len) {
+    const code = expr.charCodeAt(i)
+    if (code === 32 || (code >= 9 && code <= 13)) {
       i++
       continue
     }
 
-    const prev = tokens[tokens.length - 1]
-    const isUnary = !prev || prev.type === 'OP' || prev.type === 'LPAREN'
+    const prev = tokens.length > 0 ? tokens[tokens.length - 1]! : undefined
+    const isUnary = !prev || prev.type === 'OP' || prev.type === 'UNARY' || prev.type === 'LPAREN'
 
-    if ((char === '+' || char === '-') && isUnary) {
-      const nextChar = expr[i + 1]
-      if (nextChar === '(') {
-        tokens.push({ type: 'NUMBER', value: '0' })
-        tokens.push({ type: 'OP', value: char! })
-        i++
-        continue
-      }
-      if (nextChar && /[0-9.]/.test(nextChar)) {
-        const { value, next } = readNumber(expr, i + 1, char!)
-        tokens.push({ type: 'NUMBER', value })
-        i = next
-        continue
-      }
+    if (code === 43 || code === 45) {
+      tokens.push({ type: isUnary ? 'UNARY' : 'OP', value: expr[i]! })
+      i++
+      continue
     }
 
-    if (/[0-9.]/.test(char!)) {
+    if (isDigit(code) || code === 46) {
       const { value, next } = readNumber(expr, i)
       tokens.push({ type: 'NUMBER', value })
       i = next
       continue
     }
-    if (['+', '-', '*', '/'].includes(char!)) {
-      tokens.push({ type: 'OP', value: char! })
+
+    if (code === 42 || code === 47) {
+      tokens.push({ type: 'OP', value: expr[i]! })
       i++
       continue
     }
-    if (char === '(') {
+
+    if (code === 40) {
       tokens.push({ type: 'LPAREN', value: '(' })
       i++
       continue
     }
-    if (char === ')') {
+
+    if (code === 41) {
       tokens.push({ type: 'RPAREN', value: ')' })
       i++
       continue
     }
-    throw new Error(`Unexpected character: ${char}`)
+
+    throw new Error(`Unexpected character: ${expr[i]}`)
   }
+
   return tokens
 }
 
 /** 运算符优先级 */
-const PRECEDENCE: Record<string, number> = { '+': 1, '-': 1, '*': 2, '/': 2 }
+const PRECEDENCE: Record<string, number> = { '+': 1, '-': 1, '*': 2, '/': 2, 'u+': 3, 'u-': 3 }
 
 /**
  * 使用双栈法解析并计算词法单元数组
  */
-function parse(tokens: Token[]): number {
-  const values: (number | string)[] = []
+function parse(tokens: Token[]): Decimal {
+  const values: Decimal[] = []
   const ops: string[] = []
 
   function applyOp() {
@@ -121,34 +137,50 @@ function parse(tokens: Token[]): number {
     if (!op) {
       throw new Error('Invalid expression: missing operator')
     }
+
+    if (op === 'u+') {
+      const a = values.pop()
+      if (!a) throw new Error('Invalid expression: insufficient operands')
+      values.push(a)
+      return
+    }
+
+    if (op === 'u-') {
+      const a = values.pop()
+      if (!a) throw new Error('Invalid expression: insufficient operands')
+      values.push(a.neg())
+      return
+    }
+
     const b = values.pop()
     const a = values.pop()
-
-    if (a == null || b == null) {
+    if (!a || !b) {
       throw new Error('Invalid expression: insufficient operands')
     }
 
-    let res = 0
+    let res: Decimal
     switch (op) {
       case '+':
-        res = plus(a, b)
+        res = a.plus(b)
         break
       case '-':
-        res = minus(a, b)
+        res = a.minus(b)
         break
       case '*':
-        res = mul(a, b)
+        res = a.mul(b)
         break
       case '/':
-        res = div(a, b)
+        res = a.div(b)
         break
+      default:
+        throw new Error(`Invalid operator: ${op}`)
     }
     values.push(res)
   }
 
   for (const token of tokens) {
     if (token.type === 'NUMBER') {
-      values.push(token.value)
+      values.push(new Decimal(token.value))
     } else if (token.type === 'LPAREN') {
       ops.push(token.value)
     } else if (token.type === 'RPAREN') {
@@ -159,15 +191,23 @@ function parse(tokens: Token[]): number {
         throw new Error('Invalid expression: mismatched parentheses')
       }
       ops.pop() // pop '('
-    } else if (token.type === 'OP') {
-      while (
-        ops.length &&
-        ops[ops.length - 1] !== '(' &&
-        PRECEDENCE[ops[ops.length - 1]!]! >= PRECEDENCE[token.value]!
-      ) {
-        applyOp()
+    } else {
+      const opValue = token.type === 'UNARY' ? 'u' + token.value : token.value
+      const currentPrecedence = PRECEDENCE[opValue]!
+      const rightAssociative = token.type === 'UNARY'
+
+      while (ops.length && ops[ops.length - 1] !== '(') {
+        const top = ops[ops.length - 1]!
+        const topPrecedence = PRECEDENCE[top]!
+        if (
+          rightAssociative ? topPrecedence > currentPrecedence : topPrecedence >= currentPrecedence
+        ) {
+          applyOp()
+        } else {
+          break
+        }
       }
-      ops.push(token.value)
+      ops.push(opValue)
     }
   }
 
@@ -182,30 +222,96 @@ function parse(tokens: Token[]): number {
     throw new Error('Invalid expression: residual values')
   }
 
-  const final = values[0]!
-  return typeof final === 'number' ? final : new Decimal(final).toNumber()
+  return values[0]!
 }
 
-// --- 对外暴露的计算函数（使用 Decimal 保证精度） ---
+// --- 安全整数快路径 ---
 
-function plus(a: number | string, b: number | string): number {
-  return new Decimal(a).add(new Decimal(b)).toNumber()
-}
+/** 判断 number 是否可精确表示为不超过 15 位小数的十进制数，返回小数位数，失败返回 -1 */
+function decimalScaleOf(x: number): number {
+  if (!Number.isFinite(x)) return -1
+  if (Number.isInteger(x)) return Number.isSafeInteger(x) ? 0 : -1
 
-function minus(a: number | string, b: number | string): number {
-  return new Decimal(a).sub(new Decimal(b)).toNumber()
-}
-
-function mul(a: number | string, b: number | string): number {
-  return new Decimal(a).mul(new Decimal(b)).toNumber()
-}
-
-function div(a: number | string, b: number | string): number {
-  const d2 = new Decimal(b)
-  if (d2.n === 0n) {
-    return Number(a) * (1 / Number(b))
+  for (let s = 1; s <= 15; s++) {
+    const p = POW10_NUM[s]!
+    const scaled = x * p
+    if (!Number.isFinite(scaled)) return -1
+    const rounded = Math.round(scaled)
+    if (Number.isSafeInteger(rounded) && rounded / p === x) return s
   }
-  return new Decimal(a).div(d2).toNumber()
+  return -1
+}
+
+/** 将 number 转为缩放后的安全整数与小数位数 */
+function toScaledNumber(x: number): { int: number; scale: number } | null {
+  const scale = decimalScaleOf(x)
+  if (scale < 0) return null
+  return { int: scale === 0 ? x : Math.round(x * POW10_NUM[scale]!), scale }
+}
+
+/** 多个 number 的累加/累减快路径，失败返回 null */
+function trySumFast(numbers: DecimalInput[], subtract: boolean): number | null {
+  const len = numbers.length
+  let maxScale = 0
+  for (let i = 0; i < len; i++) {
+    const value = numbers[i]
+    if (typeof value !== 'number') return null
+    const scale = decimalScaleOf(value)
+    if (scale < 0) return null
+    if (scale > maxScale) maxScale = scale
+  }
+
+  const p = POW10_NUM[maxScale]!
+  let total = 0
+  for (let i = 0; i < len; i++) {
+    const value = numbers[i] as number
+    const aligned = maxScale === 0 ? value : Math.round(value * p)
+    if (!Number.isSafeInteger(aligned)) return null
+    if (maxScale > 0 && aligned / p !== value) return null
+    const next = subtract && i > 0 ? total - aligned : total + aligned
+    if (!Number.isSafeInteger(next)) return null
+    total = next
+  }
+  return maxScale === 0 ? total : total / p
+}
+
+/** 多个 number 的连乘快路径，失败返回 null */
+function tryMultiplyManyFast(numbers: DecimalInput[]): number | null {
+  let accInt = 1
+  let accScale = 0
+
+  for (let i = 0; i < numbers.length; i++) {
+    const value = numbers[i]
+    if (typeof value !== 'number') return null
+    const scaled = toScaledNumber(value)
+    if (!scaled) return null
+    const nextInt = accInt * scaled.int
+    if (!Number.isSafeInteger(nextInt)) return null
+    const nextScale = accScale + scaled.scale
+    if (nextScale > 22) return null
+    accInt = nextInt
+    accScale = nextScale
+  }
+
+  return accScale === 0 ? accInt : accInt / POW10_NUM[accScale]!
+}
+
+/** 除法快路径，失败返回 null */
+function tryDivideFast(a: number, b: number): number | null {
+  const da = toScaledNumber(a)
+  if (!da) return null
+  const db = toScaledNumber(b)
+  if (!db || db.int === 0) return null
+
+  if (da.scale === db.scale) return da.int / db.int
+  if (da.scale > db.scale) {
+    const denom = db.int * POW10_NUM[da.scale - db.scale]!
+    if (!Number.isSafeInteger(denom) || denom === 0) return null
+    return da.int / denom
+  }
+  const numerator = da.int * POW10_NUM[db.scale - da.scale]!
+  if (!Number.isSafeInteger(numerator)) return null
+  return numerator / db.int
 }
 
 /**
@@ -219,56 +325,52 @@ export function calc(expr: string): number {
     throw new Error('Empty expression')
   }
   const tokens = tokenize(trimmed)
-  return parse(tokens)
+  return parse(tokens).toNumber()
 }
 
 /**
  * 依次相加 (解决浮点数精度问题)
- * @param numbers 数字列表，支持 number 或 string（string 可避免大数精度丢失）
+ * @param numbers 数字列表，支持 number、string 或 Decimal
  * @returns 相加结果
- * @example plus(0.1, 0.2) // 0.3
+ * @example plusMany(0.1, 0.2) // 0.3
  */
-export function plusMany(...numbers: (number | string)[]): number {
+export function plusMany(...numbers: DecimalInput[]): number {
   if (numbers.length === 0) return 0
-  const first = numbers[0]
-  if (first === undefined) return 0
-  let result = new Decimal(first)
-  for (let i = 1; i < numbers.length; i++) {
-    const v = numbers[i]
-    if (v === undefined) continue
-    result = result.add(new Decimal(v))
-  }
-  return result.toNumber()
+  const fast = trySumFast(numbers, false)
+  if (fast !== null) return fast
+  return sumDecimalValues(numbers, false).toNumber()
 }
 
 /**
  * 依次相减 (解决浮点数精度问题)
- * @param numbers 数字列表，支持 number 或 string
+ * @param numbers 数字列表，支持 number、string 或 Decimal
  * @returns 相减结果
- * @example minus(1.0, 0.9) // 0.1
+ * @example minusMany(1.0, 0.9) // 0.1
  */
-export function minusMany(...numbers: (number | string)[]): number {
+export function minusMany(...numbers: DecimalInput[]): number {
   if (numbers.length === 0) return 0
-  const first = numbers[0]
-  if (first === undefined) return 0
-  let result = new Decimal(first)
-  for (let i = 1; i < numbers.length; i++) {
-    const v = numbers[i]
-    if (v === undefined) continue
-    result = result.sub(new Decimal(v))
-  }
-  return result.toNumber()
+  const fast = trySumFast(numbers, true)
+  if (fast !== null) return fast
+  return sumDecimalValues(numbers, true).toNumber()
 }
 
 /**
- * 两数相乘 (解决浮点数精度问题)
+ * 多数相乘 (解决浮点数精度问题)
  * @param a 数字1
  * @param b 数字2
+ * @param rest 其余乘数
  * @returns 相乘结果
  * @example multiply(19.9, 100) // 1990
  */
-export function multiply(a: number | string, b: number | string): number {
-  return new Decimal(a).mul(new Decimal(b)).toNumber()
+export function multiply(a: DecimalInput, b: DecimalInput, ...rest: DecimalInput[]): number {
+  const all = rest.length === 0 ? [a, b] : [a, b, ...rest]
+  const fast = tryMultiplyManyFast(all)
+  if (fast !== null) return fast
+  let result = new Decimal(a).mul(b)
+  for (let i = 0; i < rest.length; i++) {
+    result = result.mul(rest[i]!)
+  }
+  return result.toNumber()
 }
 
 /**
@@ -278,13 +380,11 @@ export function multiply(a: number | string, b: number | string): number {
  * @returns 相除结果
  * @example divide(0.3, 0.1) // 3
  */
-export function divide(a: number | string, b: number | string): number {
-  if (typeof b === 'number' && b === 0) {
-    return Number(a) * (1 / b)
+export function divide(a: DecimalInput, b: DecimalInput): number {
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (b === 0) return a / b
+    const fast = tryDivideFast(a, b)
+    if (fast !== null) return fast
   }
-  const d2 = new Decimal(b)
-  if (d2.n === 0n) {
-    return Number(a) * (1 / Number(b))
-  }
-  return new Decimal(a).div(d2).toNumber()
+  return new Decimal(a).div(b).toNumber()
 }

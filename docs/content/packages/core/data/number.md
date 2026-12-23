@@ -7,12 +7,12 @@ sidebarOrder: 50
 
 ## 介绍
 
-提供货币格式化、精确小数、范围限制与高精度四则运算等功能。`n()` 用于链式数字处理，`$n` 提供基于 `BigInt` 的精确计算工具。
+提供货币格式化、精确小数、范围限制、高精度四则运算与链式高精度 `Decimal` 运算。`n()` 用于链式数字格式化与范围限制，`$n` 与 `Decimal` 提供安全整数快路径和基于 `BigInt` 的高精度计算。
 
 ## 快速使用
 
 ```typescript
-import { n, $n } from '@cat-kit/core'
+import { n, $n, Decimal } from '@cat-kit/core'
 
 // 货币格式化
 n(1234567.89).currency('CNY', 2) // '1,234,567.89'
@@ -23,6 +23,10 @@ n(3.14159).fixed(2) // '3.14'
 // 高精度运算
 $n.plus(0.1, 0.2) // 0.3
 $n.calc('1 + 2 * (3 + 4)') // 15
+
+// 链式高精度运算（中间不退回 number）
+$n.decimal(100).div(3).mul(2).toFixed(2) // '66.67'
+new Decimal('1234567890123456.1').plus('0.1').toString() // '1234567890123456.2'
 ```
 
 ## API参考
@@ -69,7 +73,7 @@ n(1).min(5) // 5
 
 ### 高精度运算
 
-`$n` 提供基于 `BigInt` 的精确四则运算，支持 `number` 或 `string` 入参。对于超过 `Number.MAX_SAFE_INTEGER` 的大数，建议传入 `string` 以避免解析阶段精度丢失。
+`$n` 提供高精度四则运算与表达式计算，支持 `number`、`string` 或 `Decimal` 入参；常规安全整数范围内的数字自动走安全整数快路径，大数与高精度场景自动回退 `BigInt`。
 
 ```typescript
 import { $n } from '@cat-kit/core'
@@ -78,15 +82,43 @@ import { $n } from '@cat-kit/core'
 $n.plus(0.1, 0.2) // 0.3
 $n.minus(1.0, 0.9) // 0.1
 $n.mul(19.9, 100) // 1990
+$n.mul(0.1, 0.2, 0.3) // 0.006（支持多参数连乘）
 $n.div(0.3, 0.1) // 3
 
 // 支持字符串入参，保持大数精度
 $n.plus('1234567890123456.1', '0.1')
 // 1234567890123456.2
 
-// 表达式计算
+// 表达式计算（中间步骤保持 Decimal 精度）
 $n.calc('1 + 2 * (3 + 4)') // 15
-$n.calc('0.1 + 0.2') // 0.3
+$n.calc('1 / 3 * 3') // 1
+$n.calc('2 * -(1 + 2)') // -6
+```
+
+### 链式高精度计算（`Decimal`）
+
+多步连续运算或超长小数/大数需要保持完整精度时，可使用 `$n.decimal()` 或 `new Decimal()`。所有运算方法均不可变，返回新 `Decimal` 实例，可直接调用 `toFixed` / `currency` 按十进制字符串格式化。
+
+```typescript
+import { $n, Decimal } from '@cat-kit/core'
+
+// 链式四则与格式化
+const payable = $n
+  .decimal('199.99')
+  .mul(3)
+  .mul('0.85')
+  .minus('10')
+
+payable.toString() // '499.9745'
+payable.toFixed(2) // '499.97'
+payable.currency('CNY', 2) // '499.97'
+payable.currency('CNY_HAN', 2) // '肆佰玖拾玖元玖角柒分'
+
+// 比较与单目运算
+const d = new Decimal('-12.30')
+d.abs().toString() // '12.3'
+d.neg().eq('12.3') // true
+d.lt(0) // true
 ```
 
 ## 交互演示

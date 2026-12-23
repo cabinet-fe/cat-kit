@@ -2,9 +2,7 @@
  * 数字包装类，提供链式调用
  */
 
-import { formatCurrency, toFixed, type CurrencyConfig } from './format'
-
-type CurrencyType = 'CNY' | 'CNY_HAN'
+import { formatCurrency, toFixed, type CurrencyConfig, type CurrencyType } from './format'
 
 export class Num {
   private v: number
@@ -36,7 +34,7 @@ export class Num {
    * @example n(1.2345).fixed(2) // '1.23'
    */
   fixed(
-    precision:
+    precision?:
       | number
       | {
           /** 最小精度 */

@@ -99,4 +99,4 @@ console.log(raw.children![0]!.budget) // => 0.2（原始响应未被改动）
 > - 本包只从包根 `@cat-kit/core` 导入，禁止 `@cat-kit/core/src/...` 或相对 `src` 路径。
 > - `TreeManager` 不传 `createNode` 时节点上没有 `depth` / `index` 元数据，`getMaxDepth()` 返回 `0`；需要元数据时用 `createNode`，见 `packages/core/data-structure/apis.md`。
 > - `optional` 仅把 `undefined` 视为缺省；字段为 `null` 时校验失败，不是取缺省值。
-> - `$n.plus` / `$n.mul` 的返回值仍是 JS `number`；超过 `Number.MAX_SAFE_INTEGER` 的精度由入参 `string` 形式保护，结果展示用 `n(x).fixed()` 转字符串。
+> - `$n.plus` / `$n.mul` 的返回值仍是 JS `number`；需要多步连续计算或大数全程不丢精度时改用 `$n.decimal(x)` / `new Decimal(x)` 链式运算并以 `.toString()` / `.toFixed()` / `.currency()` 输出。

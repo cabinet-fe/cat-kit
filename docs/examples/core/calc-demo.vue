@@ -34,7 +34,7 @@
           <code class="result-date">{{ formattedBase }}</code>
         </div>
         <div class="result-arrow">
-          <span>{{ offset >= 0 ? '+' : '' }}{{ offset }} {{ unitLabels[unit] }}</span>
+          <span>{{ offsetNum >= 0 ? '+' : '' }}{{ offsetNum }} {{ unitLabels[unit] }}</span>
           <svg
             width="24"
             height="24"
@@ -54,7 +54,7 @@
 
       <div class="result-row code-preview">
         <span class="result-label">代码：</span>
-        <code class="result-code">date('{{ baseDate }}').{{ methodName }}({{ offset }})</code>
+        <code class="result-code">date('{{ baseDate }}').{{ methodName }}({{ offsetNum }})</code>
       </div>
 
       <div class="immutable-note">
@@ -94,7 +94,8 @@ import { date } from '@cat-kit/core'
 import { ref, computed } from 'vue'
 
 const baseDate = ref(new Date().toISOString().slice(0, 10))
-const offset = ref(7)
+const offset = ref<number | ''>(7)
+const offsetNum = computed(() => (typeof offset.value === 'number' ? offset.value : 0))
 const unit = ref<'days' | 'weeks' | 'months' | 'years'>('days')
 
 const unitLabels: Record<string, string> = {
@@ -129,16 +130,16 @@ const calculatedResult = computed(() => {
 
     switch (unit.value) {
       case 'days':
-        result = d.addDays(offset.value)
+        result = d.addDays(offsetNum.value)
         break
       case 'weeks':
-        result = d.addWeeks(offset.value)
+        result = d.addWeeks(offsetNum.value)
         break
       case 'months':
-        result = d.addMonths(offset.value)
+        result = d.addMonths(offsetNum.value)
         break
       case 'years':
-        result = d.addYears(offset.value)
+        result = d.addYears(offsetNum.value)
         break
       default:
         result = d

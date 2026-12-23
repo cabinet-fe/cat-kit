@@ -77,7 +77,8 @@ npm install @cat-kit/core
 | `createValidator` | 从自定义 `Parser` 创建 `Validator` | `packages/core/transform-validation/apis.md` |
 | `ValidationError` | 校验失败异常类（`parse` 抛出） | `packages/core/transform-validation/apis.md` |
 | `n` | 包装数字为 `Num`，链式格式化与范围限制 | `packages/core/number/apis.md` |
-| `$n` | 数字工具集：高精度四则、求和、表达式求值、格式化器 | `packages/core/number/apis.md` |
+| `$n` | 数字工具集：高精度四则、求和、表达式求值、`decimal` 工厂、格式化器 | `packages/core/number/apis.md` |
+| `Decimal` | 不可变链式高精度十进制数类：四则、比较、精确字符串与货币格式化 | `packages/core/number/apis.md` |
 | `date` | 包装日期输入为 `Dater`，缺省为当前时间 | `packages/core/date/apis.md` |
 | `Dater` | 日期类：解析、格式化、加减、对齐、比较、区间 | `packages/core/date/apis.md` |
 | `getRuntime` | 返回运行时 `'browser'` / `'node'` / `'unknown'` | `packages/core/env/apis.md` |
@@ -106,6 +107,6 @@ npm install @cat-kit/core
 | `ForestNode` | 森林节点类，支持移除根节点 | `packages/core/data-structure/apis.md` |
 | `Forest` | 森林管理器：管理多棵树 | `packages/core/data-structure/apis.md` |
 
-类型导出（仅类型，不可运行时导入）：`Num`、`CurrencyConfig`、`NumberFormatOptions`（number/apis.md）；`Parser`、`Validator`、`SafeParseResult`、`ValidationIssue`、`InferObjectSchema`、`OptionalOptions`（transform-validation/apis.md）；`OSType`、`DeviceType`、`BrowserType`、`EnvironmentSummary`（env/apis.md）；`ParallelOptions`（optimize/apis.md）；`PropHandler`、`ObserveOptions`（pattern/apis.md）；`ITreeNode`、`NodeCreator`、`TreeManagerOptionsBase`、`TreeManagerOptionsWithCreator`、`IForestNode`、`ForestNodeCreator`、`ForestOptionsBase`、`ForestOptionsWithCreator`（data-structure/apis.md）。
+类型导出（仅类型，不可运行时导入）：`Num`、`CurrencyConfig`、`CurrencyType`、`DecimalInput`、`NumberFormatOptions`（number/apis.md）；`Parser`、`Validator`、`SafeParseResult`、`ValidationIssue`、`InferObjectSchema`、`OptionalOptions`（transform-validation/apis.md）；`OSType`、`DeviceType`、`BrowserType`、`EnvironmentSummary`（env/apis.md）；`ParallelOptions`（optimize/apis.md）；`PropHandler`、`ObserveOptions`（pattern/apis.md）；`ITreeNode`、`NodeCreator`、`TreeManagerOptionsBase`、`TreeManagerOptionsWithCreator`、`IForestNode`、`ForestNodeCreator`、`ForestOptionsBase`、`ForestOptionsWithCreator`（data-structure/apis.md）。
 
 跨模块组合用法见 [examples.md](examples.md)。
