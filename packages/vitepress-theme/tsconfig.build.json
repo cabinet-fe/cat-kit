@@ -2,8 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "composite": false,
-    "declaration": false,
-    "emitDeclarationOnly": false,
+    "declaration": true,
     "incremental": false,
     "outDir": "./dist",
     "rootDir": "./src",

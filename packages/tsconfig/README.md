@@ -82,29 +82,26 @@ bun add -d @cat-kit/tsconfig typescript
 
 ## 配置特点
 
+只写与 TypeScript 默认值不同的选项；`strict`、`esModuleInterop`、`forceConsistentCasingInFileNames`、`types: []` 等已是默认值，不再重复声明。
+
 ### 严格类型检查
 
-- ✅ `strictNullChecks` - null/undefined 作为独立类型
-- ✅ `strictFunctionTypes` - 函数类型严格协变/逆变
-- ✅ `strictBindCallApply` - bind/call/apply 参数严格匹配
-- ✅ `noImplicitThis` - 禁止隐式 this
+- ✅ `strict` - 沿用 TypeScript 默认的严格模式
+- ⚠️ `noImplicitAny: false` - 例外：允许隐式 any
 - ✅ `noImplicitOverride` - 类方法重写必须使用 override
 - ✅ `noUncheckedIndexedAccess` - 索引访问自动加上 undefined
-- ✅ `useUnknownInCatchVariables` - catch 变量类型为 unknown
 
 ### 代码质量
 
 - ✅ `noUnusedLocals` - 检测未使用的局部变量
 - ✅ `allowUnreachableCode: false` - 禁止不可达代码
-- ✅ `forceConsistentCasingInFileNames` - 强制文件名大小写一致
 
 ### 模块系统
 
 - ✅ `module: "ESNext"` - 使用最新的 ES 模块
 - ✅ `moduleResolution: "bundler"` - 使用 bundler 解析策略
-- ✅ `verbatimModuleSyntax` - 保持 import/export 原样输出
-- ✅ `esModuleInterop` - 支持 CommonJS 默认导入
-- ✅ `allowSyntheticDefaultImports` - 允许合成默认导入
+- ✅ `verbatimModuleSyntax` - 保持 import/export 原样输出（隐含 `isolatedModules`）
+- ✅ `moduleDetection: "force"` - 所有文件均视为模块
 
 ### 性能优化
 
@@ -135,7 +132,6 @@ bun add -d @cat-kit/tsconfig typescript
 继承基础配置，添加：
 
 - `lib: ["ESNext", "DOM", "DOM.Iterable"]` - 包含 DOM API
-- `types: []` - 不包含额外的全局类型
 
 ### tsconfig.vue.json
 
@@ -143,15 +139,16 @@ bun add -d @cat-kit/tsconfig typescript
 
 - `jsx: "preserve"` - 保留 JSX，由 Vue 插件处理
 - `jsxImportSource: "vue"` - 使用 Vue 3 JSX 工厂
-- `types: []` - 类型定义由 Vite 插件注入
+- `contentMappers: [{ "package": "@vue/content-mapper" }]` - 使用 TypeScript 7.1 Content Mapper 检查 `.vue` 文件（运行时需加 `--runExternalCode`）
 
 ## 注意事项
 
-1. **TypeScript 版本**：需要 TypeScript >= 5.5.0
-2. **类型定义**：根据使用的运行时环境，需要安装对应的类型定义包：
-   - Bun: `@types/bun`
-   - Node.js: `@types/node`
-3. **Vue 项目**：使用 Vue 配置时，需要配合 Vite 和 Vue 插件使用
+1. **TypeScript 版本**：需要 TypeScript >= 6.0（Vue 预设的 `contentMappers` 需要 TypeScript >= 7.1）
+2. **类型定义与扩展**：根据使用的运行时环境，需要安装对应的可选 peer 依赖：
+   - Bun: `@types/bun`（>= 1.4）
+   - Node.js: `@types/node`（>= 24）
+   - Vue: `@vue/content-mapper`（>= 4.0.0-alpha.17）
+3. **Vue 项目**：使用 Vue 配置时，需要配合 Vite 和 Vue 插件使用；执行类型检查时使用 `tsc --runExternalCode --noEmit`
 4. **编辑器支持**：建议在编辑器中启用 JSON with Comments 支持，以获得更好的配置提示
 
 ## 许可证

@@ -5,7 +5,12 @@
     "incremental": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
-    "tsBuildInfoFile": "./node_modules/.cache/.tsbuildinfo"
+    "tsBuildInfoFile": "./node_modules/.cache/.tsbuildinfo",
+    "paths": {
+      "vitepress-plugin-llms/vitepress-components/CopyOrDownloadAsMarkdownButtons.vue": [
+        "./.vitepress/llms-components.d.ts"
+      ]
+    }
   },
   "include": [
     ".vitepress/**/*.ts",

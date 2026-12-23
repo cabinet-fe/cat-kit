@@ -15,16 +15,6 @@ async function run(cmd) {
 }
 
 await rm(join(PKG_ROOT, 'dist'), { recursive: true, force: true })
-await run(['bunx', 'tsc', '-p', 'tsconfig.build.json'])
-await run([
-  'bunx',
-  'vue-tsc',
-  '-p',
-  'tsconfig.json',
-  '--declaration',
-  '--emitDeclarationOnly',
-  '--outDir',
-  'dist'
-])
+await run(['bunx', 'tsc', '--runExternalCode', '-p', 'tsconfig.build.json'])
 await cp(join(PKG_ROOT, 'src/components'), join(PKG_ROOT, 'dist/components'), { recursive: true })
 await cp(join(PKG_ROOT, 'src/styles'), join(PKG_ROOT, 'dist/styles'), { recursive: true })

@@ -20,8 +20,9 @@
   ],
   "main": "tsconfig.json",
   "peerDependencies": {
-    "@types/bun": "1.4.1",
-    "@types/node": "26.4.1",
+    "@types/bun": ">=1.4.0",
+    "@types/node": ">=24.0.0",
+    "@vue/content-mapper": ">=4.0.0-alpha.17",
     "typescript": ">=6.0.0"
   },
   "peerDependenciesMeta": {
@@ -29,6 +30,9 @@
       "optional": true
     },
     "@types/bun": {
+      "optional": true
+    },
+    "@vue/content-mapper": {
       "optional": true
     },
     "typescript": {

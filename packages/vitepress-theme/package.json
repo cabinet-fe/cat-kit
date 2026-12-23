@@ -34,7 +34,7 @@
     "build": "node ./scripts/build.mjs",
     "lint": "bunx oxlint .",
     "test": "bunx vitest run",
-    "typecheck": "bunx vue-tsc -p tsconfig.json --noEmit"
+    "typecheck": "bunx tsc --runExternalCode -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@cat-kit/core": "workspace:^",
@@ -46,8 +46,7 @@
   "devDependencies": {
     "@cat-kit/tsconfig": "workspace:*",
     "@types/markdown-it-container": "^4.0.1",
-    "mermaid": "^11.17.2",
-    "vue-tsc": "^3.3.11"
+    "mermaid": "^11.17.2"
   },
   "peerDependencies": {
     "vitepress": "^2.0.0-alpha.20",

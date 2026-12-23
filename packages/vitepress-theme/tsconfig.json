@@ -1,5 +1,5 @@
 {
-  "extends": "@cat-kit/tsconfig/tsconfig.web.json",
+  "extends": "@cat-kit/tsconfig/tsconfig.vue.json",
   "compilerOptions": {
     "composite": true,
     "incremental": true,

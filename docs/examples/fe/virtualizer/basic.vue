@@ -111,7 +111,7 @@ const rows: DemoRow[] = Array.from({ length: 500 }, (_, index) => {
 })
 
 const viewportEl = ref<HTMLElement | null>(null)
-const targetIndex = ref(180)
+const targetIndex = ref<number | ''>(180)
 
 const virtualizer = new Virtualizer({
   count: rows.length,
@@ -166,8 +166,9 @@ function scrollToIndex(index: number) {
 }
 
 function scrollToTarget() {
-  targetIndex.value = normalizeIndex(targetIndex.value)
-  scrollToIndex(targetIndex.value)
+  const nextIndex = normalizeIndex(typeof targetIndex.value === 'number' ? targetIndex.value : 0)
+  targetIndex.value = nextIndex
+  scrollToIndex(nextIndex)
 }
 
 onMounted(() => {

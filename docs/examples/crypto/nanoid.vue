@@ -17,11 +17,11 @@
 import { nanoid } from '@cat-kit/crypto'
 import { ref } from 'vue'
 
-const size = ref(21)
-const id = ref(nanoid(size.value))
+const size = ref<number | ''>(21)
+const id = ref(nanoid(typeof size.value === 'number' ? size.value : undefined))
 
 function refresh() {
-  id.value = nanoid(size.value)
+  id.value = nanoid(typeof size.value === 'number' ? size.value : undefined)
 }
 </script>
 
