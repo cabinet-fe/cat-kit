@@ -77,12 +77,11 @@ interface RequestConfig {
 interface HTTPClientPlugin {
   /** 插件名称（必填、同一 client 及其父链中唯一） */
   name: string
-  beforeRequest?(
-    context: { url: string; config: RequestConfig }
-  ): PluginHookResult | void | Promise<PluginHookResult | void>
-  afterRespond?(
-    context: AfterRespondContext
-  ): HTTPResponse | void | Promise<HTTPResponse | void>
+  beforeRequest?(context: {
+    url: string
+    config: RequestConfig
+  }): PluginHookResult | void | Promise<PluginHookResult | void>
+  afterRespond?(context: AfterRespondContext): HTTPResponse | void | Promise<HTTPResponse | void>
   onError?(
     error: unknown,
     context: RequestContext
@@ -138,7 +137,7 @@ const http = new HTTPClient('/api')
 
 http.registerPlugin({
   name: 'audit',
-  beforeRequest(url) {
+  beforeRequest({ url }) {
     console.log('[audit]', url)
   }
 })
@@ -152,7 +151,6 @@ http.registerPlugin({
 - `ABORTED`：请求被主动中止
 - `NETWORK`：网络异常或非 2xx HTTP 状态
 - `PARSE`：响应解析失败
-- `RETRY_LIMIT_EXCEEDED`：重试次数超出上限
 - `PLUGIN`：插件注册违规（缺失非空 `name` 或名称冲突）
 - `UNKNOWN`：未知错误（保留）
 

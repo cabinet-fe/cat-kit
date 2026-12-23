@@ -38,8 +38,19 @@ function readCookie(name: string): string | undefined {
   const match = document.cookie.match(
     new RegExp('(?:^|; )' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)')
   )
-  return match ? decodeURIComponent(match[1]!) : undefined
+  if (!match) return undefined
+  try {
+    return decodeURIComponent(match[1]!)
+  } catch {
+    return match[1]!
+  }
 }
+
+/** 已完整走完 afterRespond 管道（或由 onError 恢复）的响应，用于阻止重试响应重复跑插件链 */
+const completedResponses = new WeakSet<HTTPResponse>()
+
+/** 已执行过 onError 插件的错误对象，用于避免嵌套重试失败后外层重复触发 onError */
+const handledErrors = new WeakSet<object>()
 
 const MERGE_SCALAR_KEYS: (keyof RequestConfig)[] = [
   'method',
@@ -114,7 +125,7 @@ function isRecoveredHTTPResponse(value: unknown): value is HTTPResponse {
  * })
  *
  * // 发起请求
- * http.request('/user', { method: 'get' }).then(res => {
+ * http.request('/user', { method: 'GET' }).then(res => {
  *   // ...do some things
  * })
  *
@@ -154,7 +165,7 @@ export class HTTPClient implements IHTTPClient {
       config.engine ?? (typeof fetch === 'undefined' ? new XHREngine() : new FetchEngine())
 
     for (const plugin of config.plugins ?? []) {
-      this.registerPluginInternal(plugin)
+      this.registerPlugin(plugin)
     }
   }
 
@@ -179,7 +190,7 @@ export class HTTPClient implements IHTTPClient {
       plugin == null ||
       typeof plugin !== 'object' ||
       typeof plugin.name !== 'string' ||
-      plugin.name === ''
+      plugin.name.trim() === ''
     ) {
       throw new HTTPError('插件必须提供非空 name 字段', { code: 'PLUGIN' })
     }
@@ -211,37 +222,45 @@ export class HTTPClient implements IHTTPClient {
       return config
     }
 
+    const headers = { ...config.headers }
+    if (Object.keys(headers).some((key) => key.toLowerCase() === headerName.toLowerCase())) {
+      return config
+    }
+
     const token = readCookie(cookieName)
     if (!token) {
       return config
     }
 
-    const headers = { ...config.headers }
     headers[headerName] = token
     return { ...config, headers }
   }
 
   /**
-   * 拼接完整请求 URL：前缀 + origin + query 参数
-   * - 若 url 已是完整 URL 则跳过拼接，仅追加 query 参数
+   * 解析基础 URL：拼接 prefix + origin，不处理 query 参数
+   * - 若 url 已是完整 URL 则直接返回
+   * - 只对路径部分调用 joinUrlPath，避免 query 中的 `https://` 被压缩
    */
-  private getRequestUrl(url: string, config: RequestConfig): string {
-    // 如果已经是完整URL，直接返回
+  private resolveBaseUrl(url: string): string {
     if (this.isAbsoluteUrl(url)) {
-      return this.appendQueryParams(url, config)
+      return url
     }
 
-    // 拼接前缀
-    url = $str.joinUrlPath(this.prefix, url)
+    const splitIndex = url.search(/[?#]/)
+    const pathPart = splitIndex === -1 ? url : url.slice(0, splitIndex)
+    const suffix = splitIndex === -1 ? '' : url.slice(splitIndex)
 
-    // 如果配置了 origin，拼接到 URL 前面
+    let resolvedPath = $str.joinUrlPath(this.prefix, pathPart)
+
     if (this.config.origin) {
-      // 移除 origin 末尾的斜杠
       const origin = this.config.origin.replace(/\/$/, '')
-      url = origin + url
+      if (resolvedPath && !resolvedPath.startsWith('/')) {
+        resolvedPath = `/${resolvedPath}`
+      }
+      resolvedPath = origin + resolvedPath
     }
 
-    return this.appendQueryParams(url, config)
+    return resolvedPath + suffix
   }
 
   /** 判断是否为完整 URL（含协议头或以 // 开头） */
@@ -288,7 +307,14 @@ export class HTTPClient implements IHTTPClient {
       const queryString = searchParams.toString()
 
       if (queryString) {
-        url = url.includes('?') ? `${url}&${queryString}` : `${url}?${queryString}`
+        const hashIndex = url.indexOf('#')
+        if (hashIndex !== -1) {
+          const beforeHash = url.slice(0, hashIndex)
+          const hash = url.slice(hashIndex)
+          url = `${beforeHash}${beforeHash.includes('?') ? '&' : '?'}${queryString}${hash}`
+        } else {
+          url = url.includes('?') ? `${url}&${queryString}` : `${url}?${queryString}`
+        }
       }
     }
 
@@ -308,19 +334,25 @@ export class HTTPClient implements IHTTPClient {
       responseType,
       signal,
       onUploadProgress,
-      onDownloadProgress
+      onDownloadProgress,
+      xsrfCookieName,
+      xsrfHeaderName
     } = this.config
 
-    return {
-      timeout,
-      credentials,
-      responseType,
-      signal,
-      onUploadProgress,
-      onDownloadProgress,
-      ...config,
-      headers: { ...headers, ...config.headers }
-    }
+    return mergeRequestConfig(
+      {
+        timeout,
+        credentials,
+        headers,
+        responseType,
+        signal,
+        onUploadProgress,
+        onDownloadProgress,
+        xsrfCookieName,
+        xsrfHeaderName
+      },
+      config
+    )
   }
 
   /**
@@ -360,7 +392,7 @@ export class HTTPClient implements IHTTPClient {
     originalConfig: RequestConfig,
     effectivePlugins: HTTPClientPlugin[] = this.getEffectivePlugins()
   ): Promise<HTTPResponse<T>> {
-    let finalUrl = this.getRequestUrl(originalUrl, originalConfig)
+    let finalUrl = this.resolveBaseUrl(originalUrl)
     let finalConfig = originalConfig
 
     try {
@@ -380,9 +412,46 @@ export class HTTPClient implements IHTTPClient {
         }
       }
 
+      finalUrl = this.appendQueryParams(finalUrl, finalConfig)
       finalConfig = this.applyXsrfHeader(finalUrl, finalConfig)
 
-      let response = await this.engine.request<T>(finalUrl, finalConfig)
+      let response: HTTPResponse<T>
+      try {
+        response = await this.engine.request<T>(finalUrl, finalConfig)
+      } catch (error) {
+        if (error instanceof HTTPError && error.response !== undefined && effectivePlugins.length) {
+          let recoveredResponse = error.response as HTTPResponse<T>
+          let recoveredViaAfterRespond = false
+          for (const plugin of effectivePlugins) {
+            if (plugin.afterRespond) {
+              const result = await plugin.afterRespond({
+                response: recoveredResponse,
+                url: finalUrl,
+                config: finalConfig,
+                originalUrl,
+                originalConfig,
+                client: this
+              })
+              if (result) {
+                if (completedResponses.has(result)) {
+                  return result as HTTPResponse<T>
+                }
+                recoveredResponse = result
+                recoveredViaAfterRespond = true
+              }
+            }
+          }
+          if (
+            recoveredViaAfterRespond &&
+            recoveredResponse.code >= 200 &&
+            recoveredResponse.code < 300
+          ) {
+            completedResponses.add(recoveredResponse)
+            return recoveredResponse
+          }
+        }
+        throw error
+      }
 
       if (effectivePlugins.length) {
         for (const plugin of effectivePlugins) {
@@ -396,45 +465,32 @@ export class HTTPClient implements IHTTPClient {
               client: this
             })
             if (result) {
+              if (completedResponses.has(result)) {
+                return result
+              }
               response = result
             }
           }
         }
       }
 
+      completedResponses.add(response)
       return response
     } catch (error) {
-      if (error instanceof HTTPError && error.response !== undefined && effectivePlugins.length) {
-        let response = error.response as HTTPResponse<T>
-        let recoveredViaAfterRespond = false
-        for (const plugin of effectivePlugins) {
-          if (plugin.afterRespond) {
-            const result = await plugin.afterRespond({
-              response,
-              url: finalUrl,
-              config: finalConfig,
-              originalUrl,
-              originalConfig,
-              client: this
-            })
-            if (result) {
-              response = result
-              recoveredViaAfterRespond = true
-            }
-          }
-        }
-        if (recoveredViaAfterRespond && response.code >= 200 && response.code < 300) {
-          return response
-        }
+      if (typeof error === 'object' && error !== null && handledErrors.has(error)) {
+        throw error
       }
-
       const recovered = await this.runOnErrorPlugins(
         error,
         { url: finalUrl, config: finalConfig },
         effectivePlugins
       )
       if (recovered !== undefined) {
+        completedResponses.add(recovered)
         return recovered as HTTPResponse<T>
+      }
+      if (typeof error === 'object' && error !== null) {
+        handledErrors.add(error)
       }
       throw error
     }
@@ -457,7 +513,7 @@ export class HTTPClient implements IHTTPClient {
    * @param config 请求选项
    * @returns Promise<HTTPResponse>
    */
-  get<T>(url: string, config: AliasRequestConfig = {}): Promise<HTTPResponse<T>> {
+  get<T = any>(url: string, config: AliasRequestConfig = {}): Promise<HTTPResponse<T>> {
     return this.request<T>(url, { ...config, method: 'GET' })
   }
 

@@ -70,6 +70,19 @@ describe('HTTPClient.registerPlugin', () => {
     }
   })
 
+  it('构造函数传入空或空白 name 插件应抛 HTTPError({ code: PLUGIN })', () => {
+    for (const name of ['', '   ']) {
+      let caught: unknown
+      try {
+        new HTTPClient('', { plugins: [{ name }] })
+      } catch (err) {
+        caught = err
+      }
+      expect(caught).toBeInstanceOf(HTTPError)
+      expect((caught as HTTPError).code).toBe('PLUGIN')
+    }
+  })
+
   it('registerPlugin 传入非法 plugin 应抛 HTTPError({ code: PLUGIN })', () => {
     const client = new HTTPClient()
 

@@ -175,7 +175,6 @@ export type HttpErrorCode =
   | 'PARSE'
   | 'AUTH'
   | 'UNKNOWN'
-  | 'RETRY_LIMIT_EXCEEDED'
   | 'PLUGIN'
 
 export interface HTTPErrorOptions<T = any> {
@@ -257,14 +256,14 @@ export interface PluginHookResult {
   config?: RequestConfig
 }
 
-interface BeforeRequestContext {
-  /** 最终请求 URL */
+export interface BeforeRequestContext {
+  /** 已解析 prefix / origin 的基础 URL（不含 config.query） */
   url: string
   /** 最终请求配置 */
   config: RequestConfig
 }
 
-interface AfterRespondContext {
+export interface AfterRespondContext {
   /** 响应对象 */
   response: HTTPResponse
   /** 最终请求 URL */
@@ -285,8 +284,7 @@ export interface HTTPClientPlugin {
   name: string
   /**
    * 请求前钩子
-   * @param url 请求 URL
-   * @param config 请求配置
+   * @param context 请求前上下文
    * @returns 修改后的 URL 和请求选项
    */
   beforeRequest?(

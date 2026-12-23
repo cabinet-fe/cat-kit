@@ -34,14 +34,14 @@ function LoadingPlugin(): ClientPlugin {
 
   return {
     name: 'loading-state',
-    beforeRequest(url) {
+    beforeRequest({ url }) {
       if (requestCount === 0) {
         Snackbar.loading('请求中...')
       }
       requestCount++
       addLog(`🚀 请求开始: ${url}`)
     },
-    afterRespond(response, url) {
+    afterRespond({ response, url }) {
       requestCount--
       if (requestCount === 0) {
         Snackbar.clear()
@@ -56,7 +56,7 @@ function LoadingPlugin(): ClientPlugin {
 function MessagePlugin(): ClientPlugin {
   return {
     name: 'message-feedback',
-    afterRespond(response, url) {
+    afterRespond({ response, url }) {
       if (response.code >= 400) {
         Snackbar.error(`请求失败: ${response.code}`)
         addLog(`❌ 请求失败: ${url} - ${response.code}`)

@@ -69,7 +69,7 @@ interface ClientConfig {
 
 ```ts
 request<T = any>(url: string, config?: RequestConfig): Promise<HTTPResponse<T>>
-get<T>(url: string, config?: AliasRequestConfig): Promise<HTTPResponse<T>>
+get<T = any>(url: string, config?: AliasRequestConfig): Promise<HTTPResponse<T>>
 post<T = any>(url: string, body?: RequestConfig['body'], config?: Omit<RequestConfig, 'method' | 'body'>): Promise<HTTPResponse<T>>
 put<T = any>(url: string, body?: RequestConfig['body'], config?: Omit<RequestConfig, 'method' | 'body'>): Promise<HTTPResponse<T>>
 delete<T = any>(url: string, config?: Omit<RequestConfig, 'method'>): Promise<HTTPResponse<T>>
@@ -103,7 +103,7 @@ interface RequestConfig {
 - `URLSearchParams` 会补 `Content-Type: application/x-www-form-urlencoded`
 - `FormData` 直接作为 body，不自动设置 `Content-Type`（由浏览器设置 multipart boundary）
 - `query` 会附加到 URL 上；数组会展开成重复 key，对象会 `JSON.stringify`
-- `responseType` 未设置时，引擎会根据响应 `Content-Type` 自动推断（`application/json` → `json`，`text/*` → `text`，二进制类型 → `blob`，其他 → `text`）
+- `responseType` 未设置时，引擎会根据响应 `Content-Type` 自动推断（`application/json` 及 `+json` 类型 → `json`，`text/*` → `text`，二进制类型 → `blob`，其他 → `text`）
 - `onDownloadProgress` 在 `FetchEngine` 流式读取时可用
 - `onUploadProgress` 只有 `XHREngine` 会真正回调，`FetchEngine` 下会被静默忽略
 
@@ -129,7 +129,7 @@ const http = new HTTPClient()
 
 http.registerPlugin({
   name: 'trace-id',
-  beforeRequest(url, config) {
+  beforeRequest({ url, config }) {
     return {
       url,
       config: { ...config, headers: { ...config.headers, 'X-Trace-Id': crypto.randomUUID() } }
@@ -192,7 +192,6 @@ try {
 - `ABORTED`
 - `NETWORK`
 - `PARSE`
-- `RETRY_LIMIT_EXCEEDED`
 - `PLUGIN`
 
 ### 自定义引擎

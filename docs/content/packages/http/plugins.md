@@ -72,9 +72,10 @@ interface RequestContext {
 执行顺序：
 
 1. 按注册顺序执行 `beforeRequest`
-2. 调用底层引擎发送请求
-3. 按注册顺序执行 `afterRespond`
-4. 如果流程抛错，再按注册顺序执行 `onError`
+2. 序列化 `config.query` 并拼接到 URL（因此 `beforeRequest` 返回的 `config.query` 会与已有 query 合并并生效）
+3. 调用底层引擎发送请求
+4. 按注册顺序执行 `afterRespond`
+5. 如果流程抛错，再按注册顺序执行 `onError`
 
 ### TokenPlugin
 
@@ -121,6 +122,8 @@ TokenPlugin({
 - `getter` 返回 `null` / `undefined` 时不会注入 token
 - 并发刷新会被串成同一个 `refreshPromise`
 - `shouldRefresh` 命中后，插件会调用 `client.request(originalUrl, { ...originalConfig, _retryAttempt })` 重试原请求，重试会重新走完整插件链
+- `afterRespond` 触发刷新前也会检查 `isRefreshExpired`，为 `true` 时调用 `onRefreshExpired` 并抛出 `HTTPError({ code: 'AUTH' })`
+- 错峰到达的 401 若发现 token 已被前一个请求刷新完成，会跳过 `onRefresh` 直接重试
 - `maxRetries` 默认 `2`（最多重试 2 次，共 3 次请求）；`0` 表示不重试
 
 ### MethodOverridePlugin

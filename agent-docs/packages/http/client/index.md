@@ -54,7 +54,7 @@ API 参考路径：`packages/http/client/apis.md`；场景方案路径：`packag
 | `RequestConfig` | 单次请求配置类型：`method` / `body` / `query` / `headers` / `timeout` / `credentials` / `responseType` / `signal` / 进度回调 / XSRF 名称 | `packages/http/client/apis.md` |
 | `AliasRequestConfig` | 省略 `method` 的 `RequestConfig`（`Omit<RequestConfig, 'method'>`） | `packages/http/client/apis.md` |
 | `HTTPResponse` | 响应结构：`body`（解析后响应体）、`code`（状态码）、`headers`（小写键）、`raw`（原始对象） | `packages/http/client/apis.md` |
-| `HttpErrorCode` | 错误码联合类型：`'TIMEOUT'` / `'ABORTED'` / `'NETWORK'` / `'PARSE'` / `'AUTH'` / `'UNKNOWN'` / `'RETRY_LIMIT_EXCEEDED'` / `'PLUGIN'` | `packages/http/client/apis.md` |
+| `HttpErrorCode` | 错误码联合类型：`'TIMEOUT'` / `'ABORTED'` / `'NETWORK'` / `'PARSE'` / `'AUTH'` / `'UNKNOWN'` / `'PLUGIN'` | `packages/http/client/apis.md` |
 | `HTTPErrorOptions` | `HTTPError` 构造参数类型 | `packages/http/client/apis.md` |
 | `RequestMethod` | `'GET' \| 'POST' \| 'PUT' \| 'DELETE' \| 'PATCH' \| 'HEAD' \| 'OPTIONS'` | `packages/http/client/apis.md` |
 | `ProgressInfo` | 传输进度信息：`loaded` / `total` / `percent`（0-100） | `packages/http/client/apis.md` |

@@ -7,7 +7,7 @@ keywords: [HTTPClient, HTTPError, FetchEngine, XHREngine, HttpEngine, TokenPlugi
 
 # @cat-kit/http HTTP 请求客户端
 
-`@cat-kit/http`（当前版本 1.2.1）导出跨端 HTTP 请求客户端 `HTTPClient`、统一错误类 `HTTPError`、传输引擎 `FetchEngine` / `XHREngine` 与插件工厂 `TokenPlugin` / `HTTPMethodOverridePlugin`。所有响应解析为 `HTTPResponse`（`body` / `code` / `headers` / `raw`），非 2xx 状态码抛出 `HTTPError`。仅从包根导出，统一按 `import { HTTPClient } from '@cat-kit/http'` 导入。
+`@cat-kit/http`（当前版本 1.2.2）导出跨端 HTTP 请求客户端 `HTTPClient`、统一错误类 `HTTPError`、传输引擎 `FetchEngine` / `XHREngine` 与插件工厂 `TokenPlugin` / `HTTPMethodOverridePlugin`。所有响应解析为 `HTTPResponse`（`body` / `code` / `headers` / `raw`），非 2xx 状态码抛出 `HTTPError`。仅从包根导出，统一按 `import { HTTPClient } from '@cat-kit/http'` 导入。
 
 ## 安装
 
@@ -47,7 +47,7 @@ console.log(res.body) // => { ok: true }
 | `RequestConfig` | 单次请求配置类型 | `packages/http/client/apis.md` |
 | `AliasRequestConfig` | 省略 `method` 的 `RequestConfig`，`get` / `delete` / `head` / `options` 的入参 | `packages/http/client/apis.md` |
 | `HTTPResponse` | 响应结构：`body` / `code` / `headers` / `raw` | `packages/http/client/apis.md` |
-| `HttpErrorCode` | `HTTPError.code` 的联合类型：`'TIMEOUT'` / `'ABORTED'` / `'NETWORK'` / `'PARSE'` / `'AUTH'` / `'UNKNOWN'` / `'RETRY_LIMIT_EXCEEDED'` / `'PLUGIN'` | `packages/http/client/apis.md` |
+| `HttpErrorCode` | `HTTPError.code` 的联合类型：`'TIMEOUT'` / `'ABORTED'` / `'NETWORK'` / `'PARSE'` / `'AUTH'` / `'UNKNOWN'` / `'PLUGIN'` | `packages/http/client/apis.md` |
 | `HTTPErrorOptions` | `HTTPError` 构造参数类型 | `packages/http/client/apis.md` |
 | `RequestMethod` | 请求方法联合类型：`'GET'` 到 `'OPTIONS'` 的大写枚举 | `packages/http/client/apis.md` |
 | `ProgressInfo` | 传输进度信息：`loaded` / `total` / `percent` | `packages/http/client/apis.md` |
@@ -65,6 +65,8 @@ console.log(res.body) // => { ok: true }
 | `HTTPTokenPluginOptions`（别名 `TokenPluginOptions`） | Token 插件配置类型 | `packages/http/plugins/apis.md` |
 | `HTTPMethodOverridePluginOptions`（别名 `MethodOverridePluginOptions`） | 方法覆盖插件配置类型 | `packages/http/plugins/apis.md` |
 | `PluginHookResult` | `beforeRequest` 钩子的返回类型：`url` / `config` | `packages/http/plugins/apis.md` |
+| `BeforeRequestContext` | `beforeRequest` 钩子的上下文类型：`url`（不含 `config.query` 的基础 URL）/ `config` | `packages/http/plugins/apis.md` |
+| `AfterRespondContext` | `afterRespond` 钩子的上下文类型：`response` / `url` / `config` / `originalUrl` / `originalConfig` / `client` | `packages/http/plugins/apis.md` |
 
 ### 场景文档
 

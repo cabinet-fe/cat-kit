@@ -259,7 +259,7 @@ describe('TokenPlugin', () => {
           return Promise.resolve({
             ok: false,
             status: 401,
-  headers: new Headers([['content-type', 'application/json']]),
+            headers: new Headers([['content-type', 'application/json']]),
             text: async () => '{}',
             blob: async () => new Blob(),
             arrayBuffer: async () => new ArrayBuffer(8)
@@ -282,6 +282,74 @@ describe('TokenPlugin', () => {
       expect(res.code).toBe(200)
       expect(onRefresh).toHaveBeenCalledTimes(1)
       expect(mockFetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('afterRespond 遇 isRefreshExpired 为 true 时触发 onRefreshExpired 并抛 AUTH', async () => {
+      const onRefresh = vi.fn(async () => {})
+      const onRefreshExpired = vi.fn()
+      const plugin = TokenPlugin({
+        getter: () => 'access',
+        onRefresh,
+        shouldRefresh: (res) => res.code === 401,
+        isRefreshExpired: () => true,
+        onRefreshExpired
+      })
+
+      await expect(
+        plugin.afterRespond!({
+          response: { body: null, code: 401, headers: {} },
+          url: '/secure',
+          config: { method: 'GET', headers: { Authorization: 'Bearer access' } },
+          originalUrl: '/secure',
+          originalConfig: { method: 'GET' },
+          client: {} as never
+        })
+      ).rejects.toMatchObject({ name: 'HTTPError', message: '刷新令牌已过期', code: 'AUTH' })
+
+      expect(onRefreshExpired).toHaveBeenCalledTimes(1)
+      expect(onRefresh).not.toHaveBeenCalled()
+    })
+
+    it('错峰 401 且 token 已更新时不重复调用 onRefresh', async () => {
+      let token = 'old'
+      const onRefresh = vi.fn(async () => {
+        await new Promise((r) => setTimeout(r, 10))
+        token = 'new'
+      })
+
+      const make401 = () => ({
+        ok: false,
+        status: 401,
+        headers: new Headers([['content-type', 'application/json']]),
+        text: async () => '{}',
+        blob: async () => new Blob(),
+        arrayBuffer: async () => new ArrayBuffer(8)
+      })
+
+      mockFetch.mockImplementation(async (url, init) => {
+        const headers = (init as RequestInit).headers as Record<string, string>
+        const sentAuth = headers['Authorization']
+        if (url === '/slow') {
+          await new Promise((r) => setTimeout(r, 30))
+        }
+        if (sentAuth === 'Bearer old') {
+          return make401()
+        }
+        return okJsonResponse
+      })
+
+      const client = new HTTPClient('', {
+        plugins: [
+          TokenPlugin({ getter: () => token, onRefresh, shouldRefresh: (res) => res.code === 401 })
+        ]
+      })
+
+      const [fast, slow] = await Promise.all([client.get('/fast'), client.get('/slow')])
+
+      expect(fast.code).toBe(200)
+      expect(slow.code).toBe(200)
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+      expect(mockFetch).toHaveBeenCalledTimes(4)
     })
 
     it('仅配置 shouldRefresh 而无 onRefresh 时不重试且不额外请求', async () => {
@@ -489,7 +557,10 @@ describe('MethodOverridePlugin', () => {
       const plugin = MethodOverridePlugin({ methods: ['DELETE'] })
 
       const deleteConfig: RequestConfig = { method: 'DELETE' }
-      const deleteResult = await plugin.beforeRequest!({ url: '/api/users/1', config: deleteConfig })
+      const deleteResult = await plugin.beforeRequest!({
+        url: '/api/users/1',
+        config: deleteConfig
+      })
       expect(deleteResult?.config?.method).toBe('POST')
 
       const putConfig: RequestConfig = { method: 'PUT' }
@@ -568,7 +639,10 @@ describe('MethodOverridePlugin', () => {
 
       // 删除资源
       const deleteConfig: RequestConfig = { method: 'DELETE' }
-      const deleteResult = await plugin.beforeRequest!({ url: '/api/users/1', config: deleteConfig })
+      const deleteResult = await plugin.beforeRequest!({
+        url: '/api/users/1',
+        config: deleteConfig
+      })
       expect(deleteResult?.config?.method).toBe('POST')
     })
   })

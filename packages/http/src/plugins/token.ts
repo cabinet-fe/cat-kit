@@ -155,7 +155,14 @@ export function HTTPTokenPlugin(options: HTTPTokenPluginOptions): HTTPClientPlug
       return { config: { ...config, headers } }
     },
 
-    async afterRespond({ response, originalUrl, originalConfig, client }): Promise<HTTPResponse | void> {
+    async afterRespond({
+      response,
+      url,
+      config,
+      originalUrl,
+      originalConfig,
+      client
+    }): Promise<HTTPResponse | void> {
       if (!onRefresh || !shouldRefresh?.(response)) {
         return
       }
@@ -165,11 +172,22 @@ export function HTTPTokenPlugin(options: HTTPTokenPluginOptions): HTTPClientPlug
         return
       }
 
-      await doRefresh()
-      return client.request(originalUrl, {
-        ...originalConfig,
-        _retryAttempt: attempt + 1
-      })
+      if (refreshPromise) {
+        await refreshPromise
+      } else {
+        const sentToken = config.headers?.[headerName]
+        const currentToken = await getToken()
+        const tokenUpdated = Boolean(sentToken && currentToken && currentToken !== sentToken)
+        if (!tokenUpdated) {
+          if (isRefreshExpired?.()) {
+            onRefreshExpired?.()
+            throw new HTTPError('刷新令牌已过期', { code: 'AUTH', url, config })
+          }
+          await doRefresh()
+        }
+      }
+
+      return client.request(originalUrl, { ...originalConfig, _retryAttempt: attempt + 1 })
     }
   }
 }

@@ -2,7 +2,7 @@
 title: HTTPClientPlugin HTTP 插件 API
 description: "@cat-kit/http 插件 API 参考：HTTPClientPlugin 钩子接口（beforeRequest / afterRespond / onError）、TokenPlugin 令牌注入与刷新重试、MethodOverridePlugin 方法覆盖的完整签名、参数与执行顺序。"
 aliases: [HTTP 插件 API, 插件钩子, 拦截器 API, TokenPlugin API, 请求拦截]
-keywords: [HTTPClientPlugin, TokenPlugin, HTTPTokenPlugin, MethodOverridePlugin, HTTPMethodOverridePlugin, beforeRequest, afterRespond, onError, getter, authType, onRefresh, isExpired, shouldRefresh, maxRetries, X-HTTP-Method-Override, token 刷新, 401 重试, 无感刷新, 刷新令牌已过期, 插件名称冲突]
+keywords: [HTTPClientPlugin, TokenPlugin, HTTPTokenPlugin, MethodOverridePlugin, HTTPMethodOverridePlugin, BeforeRequestContext, AfterRespondContext, beforeRequest, afterRespond, onError, getter, authType, onRefresh, isExpired, shouldRefresh, maxRetries, X-HTTP-Method-Override, token 刷新, 401 重试, 无感刷新, 刷新令牌已过期, 插件名称冲突]
 ---
 
 # HTTPClientPlugin HTTP 插件 API
@@ -32,33 +32,49 @@ console.log(res.body.ok) // => true
 ## API 签名
 
 ```ts
+/** beforeRequest 钩子上下文 */
+export interface BeforeRequestContext {
+  /** 已解析 prefix / origin 的基础 URL（不含 config.query） */
+  url: string
+  /** 当前请求配置（已合并客户端默认值与前置插件改动） */
+  config: RequestConfig
+}
+
+/** afterRespond 钩子上下文 */
+export interface AfterRespondContext {
+  response: HTTPResponse
+  /** 已追加 config.query 的最终请求 URL */
+  url: string
+  /** 经 beforeRequest 与 XSRF 处理后的最终请求配置 */
+  config: RequestConfig
+  /** 调用 client.request / get 等方法时传入的原始 URL */
+  originalUrl: string
+  /** 合并客户端默认值后、beforeRequest 前的原始配置 */
+  originalConfig: RequestConfig
+  client: IHTTPClient
+}
+
 /** 插件接口。三个钩子均可选；同步与异步返回值均支持 */
 export interface HTTPClientPlugin {
-  /** 插件名：非空字符串，且在 client 及其父链范围唯一，冲突抛 code 'PLUGIN' */
+  /** 插件名：非空字符串（排除纯空白），且在 client 及其父链范围唯一，冲突抛 code 'PLUGIN' */
   name: string
   /**
-   * 请求前钩子。context.url 为已拼接 prefix/origin/query 的最终 URL，
+   * 请求前钩子。context.url 为已解析 prefix / origin 的基础 URL（不含 config.query），
    * context.config 为已合并客户端默认值的配置；
-   * 返回的 config 经 mergeRequestConfig 合并进请求配置
+   * 返回的 config 经 mergeRequestConfig 合并（含 config.query），全部 beforeRequest 完成后统一拼入最终 URL
    */
-  beforeRequest?(context: { url: string; config: RequestConfig }):
+  beforeRequest?(context: BeforeRequestContext):
     | Promise<PluginHookResult | void>
     | PluginHookResult
     | void
   /**
    * 响应后钩子。返回 HTTPResponse 时替换当前响应，后续钩子收到替换后的响应；
-   * 引擎抛错时本钩子会以 error.response 作为 response 先行执行
+   * 返回经 client.request() 重试得到的完整响应时立即短路返回，不重复执行下游 afterRespond；
+   * 仅引擎抛带 response 的 HTTPError 时以 error.response 进入错误路径的 afterRespond
    */
-  afterRespond?(context: {
-    response: HTTPResponse
-    url: string
-    config: RequestConfig
-    originalUrl: string
-    originalConfig: RequestConfig
-    client: IHTTPClient
-  }): Promise<HTTPResponse | void> | HTTPResponse | void
+  afterRespond?(context: AfterRespondContext): Promise<HTTPResponse | void> | HTTPResponse | void
   /**
-   * 错误钩子。afterRespond 未恢复时触发，按注册顺序执行；
+   * 错误钩子。beforeRequest / afterRespond 抛错，或引擎错误经 afterRespond 未恢复时触发，按注册顺序执行；
    * 返回含 number code、body、headers 的 HTTPResponse 结构时视为恢复，以首个为准
    */
   onError?(error: unknown, context: { url: string; config: RequestConfig }):
@@ -161,10 +177,10 @@ export const MethodOverridePlugin: typeof HTTPMethodOverridePlugin
 ### 钩子执行顺序
 
 - 插件顺序：父链插件在前、自身在后；同层按注册顺序（`plugins` 数组顺序或 `registerPlugin` 调用顺序）。
-- 单次请求管道：`beforeRequest`（按序）→ 同域 XSRF 头注入 → 引擎发送 → `afterRespond`（按序）。
-- `beforeRequest({ url, config })`：`url` 是已拼接 `prefix` / `origin` / `query` 的最终 URL；返回 `{ url?, config? }`，`url` 直接替换最终 URL，`config` 经 `mergeRequestConfig` 合并（`headers` / `query` 对象合并，标量字段显式传入才覆盖）。
-- `afterRespond({ response, url, config, originalUrl, originalConfig, client })`：返回 `HTTPResponse` 时替换当前响应并传给后续钩子；`client.request(originalUrl, originalConfig)` 可发起重试。
-- 错误路径：引擎抛 `HTTPError` 且携带 `response` 时，先按序执行 `afterRespond`（`response` 为错误携带的响应）；若至少一个钩子返回了响应且链尾响应状态码为 2xx，请求正常 resolve；否则按序执行 `onError(error, { url, config })`，首个返回合法 `HTTPResponse` 结构（`code` 为 number、含 `body` 与 object `headers`）的结果作为恢复值，后续 `onError` 仍会执行（用于副作用）；全部未恢复则原样抛出错误。
+- 单次请求管道：解析基础 URL（`prefix` / `origin`）→ `beforeRequest`（按序）→ 序列化 `config.query` 并拼入最终 URL → 同域 XSRF 头注入 → 引擎发送 → `afterRespond`（按序）。
+- `beforeRequest({ url, config })`：`url` 是已解析 `prefix` / `origin` 的基础 URL（不含 `config.query`）；返回 `{ url?, config? }`，`url` 直接替换当前基础 URL，`config` 经 `mergeRequestConfig` 合并（`headers` / `query` 对象合并，标量字段显式传入且非 `undefined` 才覆盖），插件新增或修改的 `config.query` 会在全部 `beforeRequest` 结束后统一拼入最终 URL。
+- `afterRespond({ response, url, config, originalUrl, originalConfig, client })`：返回 `HTTPResponse` 时替换当前响应并传给后续钩子；若返回的是 `client.request(originalUrl, originalConfig)` 重试得到的已完成响应，外层管道立即短路返回该响应，不再重复执行下游插件的 `afterRespond`。
+- 错误路径：仅引擎抛 `HTTPError` 且携带 `response` 时，先按序执行 `afterRespond`（`response` 为错误携带的响应）；若某个钩子返回了已完成重试响应则立即返回，或至少一个钩子返回了响应且链尾状态码为 2xx 时正常 resolve。`beforeRequest` 或成功路径 `afterRespond` 自身抛错不会重入错误路径的 `afterRespond`，而是直接进入 `onError(error, { url, config })`；嵌套 `client.request()` 重试失败时，内层已执行过 `onError` 的错误对象不会在外层再次触发 `onError`。`onError` 中首个返回合法 `HTTPResponse` 结构（`code` 为 number、含 `body` 与 object `headers`）的结果作为恢复值，后续 `onError` 仍会执行（用于副作用）；全部未恢复则原样抛出错误。
 
 ### TokenPlugin 内部流程
 
@@ -176,7 +192,12 @@ export const MethodOverridePlugin: typeof HTTPMethodOverridePlugin
 4. 调用 `getter()` 取 token；为空时返回空结果，不注入请求头。
 5. 按 `authType` 格式化：`Bearer` / `Basic` 产出 `'<authType> <token>'`；`Custom` 产出 `formatter(token)`（未提供 `formatter` 时原样返回）；写入 `headerName`。
 
-`afterRespond` 重试流程：`shouldRefresh(response)` 为 `true` 且已配置 `onRefresh` 且重试计数 `< maxRetries` 时，先刷新，再以 `originalUrl` + `originalConfig` 重发请求（重试计数写入配置 `_retryAttempt`）；重发会重新走完整插件管道，`getter` 取到新 token。重试次数耗尽后不再重发，错误原样抛出。
+`afterRespond` 重试流程：`shouldRefresh(response)` 为 `true` 且已配置 `onRefresh` 且重试计数 `< maxRetries` 时：
+
+1. 若已有 `refreshPromise` 进行中，等待其完成；
+2. 否则对比本次请求已发出的令牌头与当前 `getter()` 格式化后的令牌：若令牌已变更（说明已被前一个错峰请求刷新完成），跳过 `onRefresh` 直接重试；
+3. 若令牌未变更：先检查 `isRefreshExpired()`，为 `true` 时调用 `onRefreshExpired()` 并抛 `HTTPError('刷新令牌已过期', { code: 'AUTH' })`；否则执行 `onRefresh()`；
+4. 以 `originalUrl` + `originalConfig`（写入 `_retryAttempt: attempt + 1`）重发请求；重发会重新走完整插件管道，`getter` 取到新 token。重试次数耗尽后不再重发，错误原样抛出。
 
 ## 典型示例
 

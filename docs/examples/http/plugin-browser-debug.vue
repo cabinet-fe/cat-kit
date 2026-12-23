@@ -77,12 +77,12 @@ const http = new HTTPClient('', {
     }),
     {
       name: 'debug-logger',
-      beforeRequest(url, config) {
+      beforeRequest({ url, config }) {
         requestMeta.method = config.method ?? '-'
         requestMeta.headers = JSON.stringify(config.headers ?? {})
         appendLog(`beforeRequest -> ${config.method} ${url}`)
       },
-      afterRespond(response) {
+      afterRespond({ response }) {
         requestMeta.code = response.code
         appendLog(`afterRespond -> code=${response.code}`)
         return response

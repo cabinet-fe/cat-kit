@@ -1,7 +1,5 @@
+import { FetchEngine, HTTPError, XHREngine } from '@cat-kit/http'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-
-import { FetchEngine } from '../../http/src/engine/fetch'
-import { XHREngine } from '../../http/src/engine/xhr'
 
 const mockFetch = vi.fn()
 const origFetch = globalThis.fetch
@@ -103,6 +101,106 @@ describe('FetchEngine', () => {
     const res = await engine.request('/img')
 
     expect(res.body).toBeInstanceOf(Blob)
+  })
+
+  it('+json 类型应推断为 json', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/problem+json; charset=utf-8' }),
+      text: async () => '{"title":"Bad Request"}',
+      blob: async () => new Blob(),
+      arrayBuffer: async () => new ArrayBuffer(8)
+    })
+
+    const engine = new FetchEngine()
+    const res = await engine.request('/problem')
+
+    expect(res.body).toEqual({ title: 'Bad Request' })
+  })
+
+  it('PARSE 错误应携带 url/config 及多值 set-cookie', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers([
+        ['content-type', 'application/json'],
+        ['set-cookie', 'a=1'],
+        ['set-cookie', 'b=2']
+      ]),
+      text: async () => 'invalid json',
+      blob: async () => new Blob(),
+      arrayBuffer: async () => new ArrayBuffer(8)
+    })
+
+    const engine = new FetchEngine()
+    const config = { responseType: 'json' as const }
+    const error = await engine.request('/bad', config).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(HTTPError)
+    const httpError = error as HTTPError
+    expect(httpError.code).toBe('PARSE')
+    expect(httpError.url).toBe('/bad')
+    expect(httpError.config).toBe(config)
+    expect(httpError.response?.headers['set-cookie']).toBe('a=1\nb=2')
+  })
+
+  it('下载进度非空流只在达到 100% 时回调一次', async () => {
+    const encoder = new TextEncoder()
+    const chunk = encoder.encode('{"hello":1}')
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(chunk)
+        controller.close()
+      }
+    })
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type': 'application/json',
+        'content-length': String(chunk.length)
+      }),
+      body: stream
+    })
+
+    const onDownloadProgress = vi.fn()
+    const engine = new FetchEngine()
+    const res = await engine.request('/progress', { responseType: 'json', onDownloadProgress })
+
+    expect(res.body).toEqual({ hello: 1 })
+    const fullCalls = onDownloadProgress.mock.calls.filter((c) => c[0].percent === 100)
+    expect(fullCalls.length).toBe(1)
+  })
+
+  it('流式 blob 应保留 content-type', async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('binary'))
+        controller.close()
+      }
+    })
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type': 'image/png',
+        'content-length': String(encoder.encode('binary').length)
+      }),
+      body: stream
+    })
+
+    const engine = new FetchEngine()
+    const res = await engine.request('/stream-img', {
+      responseType: 'blob',
+      onDownloadProgress: vi.fn()
+    })
+
+    expect(res.body).toBeInstanceOf(Blob)
+    expect((res.body as Blob).type).toBe('image/png')
   })
 })
 
@@ -231,6 +329,77 @@ describe('XHREngine', () => {
     expect(res.headers['set-cookie']).toBe('a=1\nb=2')
     expect(res.headers['content-type']).toBe('application/json')
   })
+
+  it('非法 JSON 响应 reject HTTPError({ code: PARSE }) 且不挂起', async () => {
+    class BadJsonXHR extends MockXHR {
+      override send(): void {
+        queueMicrotask(() => {
+          this.response = new TextEncoder().encode('{bad').buffer
+          this.status = 200
+          this.onload?.()
+          this.onloadend?.()
+        })
+      }
+    }
+    globalThis.XMLHttpRequest = BadJsonXHR as unknown as typeof XMLHttpRequest
+
+    const engine = new XHREngine()
+    const error = await engine.request('/bad-json').catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(HTTPError)
+    const httpError = error as HTTPError
+    expect(httpError.code).toBe('PARSE')
+    expect(httpError.url).toBe('/bad-json')
+    expect(httpError.response?.body).toBe('{bad')
+    expect(httpError.response?.headers['content-type']).toBe('application/json')
+  })
+
+  it('推断为 blob 时保留 content-type', async () => {
+    class BlobXHR extends MockXHR {
+      override getAllResponseHeaders(): string {
+        return 'content-type: image/png\r\n'
+      }
+
+      override send(): void {
+        queueMicrotask(() => {
+          this.response = new Uint8Array([1, 2, 3]).buffer
+          this.status = 200
+          this.onload?.()
+          this.onloadend?.()
+        })
+      }
+    }
+    globalThis.XMLHttpRequest = BlobXHR as unknown as typeof XMLHttpRequest
+
+    const engine = new XHREngine()
+    const res = await engine.request('/img')
+
+    expect(res.body).toBeInstanceOf(Blob)
+    expect((res.body as Blob).type).toBe('image/png')
+  })
+
+  it('+json 类型推断为 JSON', async () => {
+    class ProblemJsonXHR extends MockXHR {
+      override getAllResponseHeaders(): string {
+        return 'content-type: application/vnd.api+json\r\n'
+      }
+
+      override send(): void {
+        queueMicrotask(() => {
+          this.response = new TextEncoder().encode('{"data":1}').buffer
+          this.status = 200
+          this.onload?.()
+          this.onloadend?.()
+        })
+      }
+    }
+    globalThis.XMLHttpRequest = ProblemJsonXHR as unknown as typeof XMLHttpRequest
+
+    const engine = new XHREngine()
+    const res = await engine.request('/vnd')
+
+    expect(res.body).toEqual({ data: 1 })
+  })
 })
 
 describe('HTTPError codes (engines)', () => {
@@ -301,5 +470,66 @@ describe('HTTPError codes (engines)', () => {
     await vi.advanceTimersByTimeAsync(100)
     await assertRejected
     vi.useRealTimers()
+  })
+
+  it.each([
+    ['字符串 reason', 'custom reason'],
+    ['普通 Error reason', new Error('custom error')],
+    ['null reason', null]
+  ])('FetchEngine：自定义 abort reason（%s）为 ABORTED', async (_label, reason) => {
+    globalThis.fetch = mockFetch2 as typeof fetch
+    mockFetch2.mockImplementation((_url, init) => {
+      return new Promise((_resolve, reject) => {
+        const sig = (init as RequestInit).signal
+        if (!sig) {
+          reject(new Error('no signal'))
+          return
+        }
+        const onAbort = (): void => {
+          reject(sig.reason)
+        }
+        if (sig.aborted) {
+          onAbort()
+          return
+        }
+        sig.addEventListener('abort', onAbort)
+      })
+    })
+
+    const engine = new FetchEngine()
+    const ac = new AbortController()
+    const p = engine.request('/abort', { signal: ac.signal })
+    ac.abort(reason)
+
+    await expect(p).rejects.toMatchObject({ code: 'ABORTED', name: 'HTTPError' })
+  })
+
+  it('FetchEngine：AbortSignal.timeout() 触发为 ABORTED', async () => {
+    globalThis.fetch = mockFetch2 as typeof fetch
+    mockFetch2.mockImplementation((_url, init) => {
+      return new Promise((_resolve, reject) => {
+        const sig = (init as RequestInit).signal
+        if (!sig) {
+          reject(new Error('no signal'))
+          return
+        }
+        const onAbort = (): void => {
+          reject(sig.reason)
+        }
+        if (sig.aborted) {
+          onAbort()
+          return
+        }
+        sig.addEventListener('abort', onAbort)
+      })
+    })
+
+    const engine = new FetchEngine()
+    const signal = AbortSignal.timeout(10)
+
+    await expect(engine.request('/timeout-signal', { signal })).rejects.toMatchObject({
+      code: 'ABORTED',
+      name: 'HTTPError'
+    })
   })
 })

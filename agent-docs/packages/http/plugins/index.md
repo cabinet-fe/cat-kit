@@ -2,7 +2,7 @@
 title: HTTPClientPlugin HTTP 插件总览
 description: "@cat-kit/http 插件模块总览：HTTPClientPlugin 插件接口（beforeRequest / afterRespond / onError），内置 TokenPlugin 令牌注入与 401 无感刷新、MethodOverridePlugin HTTP 方法覆盖。本页列出插件模块全部公共导出与对应文档路径。"
 aliases: [HTTP 插件, 请求拦截器, 拦截器, 插件模块, token plugin]
-keywords: [HTTPClientPlugin, TokenPlugin, HTTPTokenPlugin, MethodOverridePlugin, HTTPMethodOverridePlugin, PluginHookResult, beforeRequest, afterRespond, onError, registerPlugin, token 刷新, 401 重试, 方法覆盖, 请求拦截, 自定义插件, 插件名称冲突]
+keywords: [HTTPClientPlugin, TokenPlugin, HTTPTokenPlugin, MethodOverridePlugin, HTTPMethodOverridePlugin, PluginHookResult, BeforeRequestContext, AfterRespondContext, beforeRequest, afterRespond, onError, registerPlugin, token 刷新, 401 重试, 方法覆盖, 请求拦截, 自定义插件, 插件名称冲突]
 ---
 
 # HTTPClientPlugin HTTP 插件总览
@@ -44,7 +44,9 @@ API 参考路径：`packages/http/plugins/apis.md`；场景方案路径：`packa
 | `HTTPClientPlugin`（别名 `ClientPlugin`） | 插件接口：`name` 必填，可选钩子 `beforeRequest` / `afterRespond` / `onError` | `packages/http/plugins/apis.md` |
 | `HTTPTokenPluginOptions`（别名 `TokenPluginOptions`） | Token 插件配置类型：`getter` / `headerName` / `authType` / `formatter` / `onRefresh` / `isExpired` / `isRefreshExpired` / `shouldRefresh` / `onRefreshExpired` / `maxRetries` | `packages/http/plugins/apis.md` |
 | `HTTPMethodOverridePluginOptions`（别名 `MethodOverridePluginOptions`） | 方法覆盖插件配置类型：`methods` / `overrideMethod` / `headerName` | `packages/http/plugins/apis.md` |
-| `PluginHookResult` | `beforeRequest` 钩子返回类型：`{ url?, config? }`，用于改写最终 URL 与请求配置 | `packages/http/plugins/apis.md` |
+| `PluginHookResult` | `beforeRequest` 钩子返回类型：`{ url?, config? }`，用于改写基础 URL 与请求配置（含 `config.query`） | `packages/http/plugins/apis.md` |
+| `BeforeRequestContext` | `beforeRequest` 钩子入参类型：`{ url, config }`（`url` 不含 `config.query`） | `packages/http/plugins/apis.md` |
+| `AfterRespondContext` | `afterRespond` 钩子入参类型：`{ response, url, config, originalUrl, originalConfig, client }` | `packages/http/plugins/apis.md` |
 
 场景文档：
 

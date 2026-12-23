@@ -162,9 +162,11 @@ export class FetchEngine extends HttpEngine {
         ? await this.parseResponseWithDownloadProgress<T>(
             response,
             resolvedResponseType,
-            onDownloadProgress!
+            onDownloadProgress!,
+            url,
+            config
           )
-        : await this.parseResponseData<T>(response, resolvedResponseType)
+        : await this.parseResponseData<T>(response, resolvedResponseType, url, config)
 
       const httpResponse: HTTPResponse<T> = {
         body: responseBody,
@@ -184,17 +186,23 @@ export class FetchEngine extends HttpEngine {
 
       return httpResponse
     } catch (error) {
-      if ((error as Error).name === 'AbortError') {
+      if (error instanceof HTTPError) {
+        throw error
+      }
+
+      const isAbort =
+        fetchSignal.aborted ||
+        (typeof error === 'object' &&
+          error !== null &&
+          (error as { name?: unknown }).name === 'AbortError')
+
+      if (isAbort) {
         throw new HTTPError(isTimeoutAbort ? '请求超时' : '请求被中止', {
           code: isTimeoutAbort ? 'TIMEOUT' : 'ABORTED',
           url,
           config,
           cause: error
         })
-      }
-
-      if (error instanceof HTTPError) {
-        throw error
       }
 
       throw new HTTPError('网络错误', { code: 'NETWORK', url, config, cause: error })
@@ -214,12 +222,15 @@ export class FetchEngine extends HttpEngine {
   private async parseResponseWithDownloadProgress<T>(
     response: Response,
     responseType: RequestConfig['responseType'],
-    onDownloadProgress: (info: ProgressInfo) => void
+    onDownloadProgress: (info: ProgressInfo) => void,
+    url: string,
+    config: RequestConfig
   ): Promise<T> {
     const total = parseContentLength(response)
     const reader = response.body!.getReader()
     const chunks: Uint8Array[] = []
     let loaded = 0
+    let emitted = false
 
     try {
       while (true) {
@@ -230,6 +241,7 @@ export class FetchEngine extends HttpEngine {
         if (value && value.length > 0) {
           chunks.push(value)
           loaded += value.length
+          emitted = true
           onDownloadProgress(buildProgressInfo(loaded, total))
         }
       }
@@ -237,10 +249,12 @@ export class FetchEngine extends HttpEngine {
       reader.releaseLock?.()
     }
 
-    onDownloadProgress(buildProgressInfo(loaded, total))
+    if (!emitted) {
+      onDownloadProgress(buildProgressInfo(loaded, total))
+    }
 
     const merged = mergeUint8Chunks(chunks)
-    return this.decodeBytes<T>(merged, response, responseType)
+    return this.decodeBytes<T>(merged, response, responseType, url, config)
   }
 
   /**
@@ -248,7 +262,12 @@ export class FetchEngine extends HttpEngine {
    * - 空文本返回 null
    * - 解析失败抛 PARSE 错误（含响应上下文）
    */
-  private parseJSONBody<T>(text: string, response: Response): T {
+  private parseJSONBody<T>(
+    text: string,
+    response: Response,
+    url: string,
+    config: RequestConfig
+  ): T {
     if (!text) {
       return null as T
     }
@@ -258,10 +277,12 @@ export class FetchEngine extends HttpEngine {
     } catch (error) {
       throw new HTTPError('响应解析失败', {
         code: 'PARSE',
+        url,
+        config,
         response: {
           body: text,
           code: response.status,
-          headers: Object.fromEntries(response.headers.entries()),
+          headers: getResponseHeaders(response),
           raw: response
         },
         cause: error
@@ -278,7 +299,9 @@ export class FetchEngine extends HttpEngine {
   private decodeBytes<T>(
     bytes: Uint8Array,
     response: Response,
-    responseType: RequestConfig['responseType']
+    responseType: RequestConfig['responseType'],
+    url: string,
+    config: RequestConfig
   ): T {
     const resolvedType = responseType || 'json'
 
@@ -287,7 +310,8 @@ export class FetchEngine extends HttpEngine {
     }
 
     if (resolvedType === 'blob') {
-      return new Blob([bytes as BlobPart]) as T
+      const contentType = response.headers.get('content-type')
+      return new Blob([bytes as BlobPart], contentType ? { type: contentType } : undefined) as T
     }
 
     const text = new TextDecoder().decode(bytes)
@@ -295,7 +319,7 @@ export class FetchEngine extends HttpEngine {
       return text as T
     }
 
-    return this.parseJSONBody<T>(text, response)
+    return this.parseJSONBody<T>(text, response, url, config)
   }
 
   /**
@@ -307,7 +331,9 @@ export class FetchEngine extends HttpEngine {
    */
   private async parseResponseData<T>(
     response: Response,
-    responseType: RequestConfig['responseType']
+    responseType: RequestConfig['responseType'],
+    url: string,
+    config: RequestConfig
   ): Promise<T> {
     const resolvedType = responseType || 'json'
 
@@ -324,7 +350,7 @@ export class FetchEngine extends HttpEngine {
     }
 
     const text = await response.text()
-    return this.parseJSONBody<T>(text, response)
+    return this.parseJSONBody<T>(text, response, url, config)
   }
 
   abort(): void {

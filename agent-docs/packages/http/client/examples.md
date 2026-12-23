@@ -84,7 +84,7 @@ console.log(blob.size) // => 1048576
 
 - `engine: new FetchEngine()`：`onDownloadProgress` 在 `FetchEngine` 下走流式读取（`response.body.getReader()`）路径，每个分片到达即回调；全局 `fetch` 存在时客户端默认就用 `FetchEngine`，显式传入是为了锁定行为。
 - `total` 来源是响应头 `content-length`：缺失或非正数时 `total` 为 `0`，`percent` 固定为 `0`，`loaded` 仍递增，界面须同时兼容两种形态。
-- `percent` 计算为 `Math.floor((loaded / total) * 100)` 并收敛到 0-100；流读完后回调一次最终值，最后一段的 `percent` 为 `100`。
+- `percent` 计算为 `Math.floor((loaded / total) * 100)` 并收敛到 0-100；非空流在每个分片到达时回调（最后一段 `percent` 为 `100`，不会重复触发最终回调），空流在读取结束时回调一次。
 - `responseType: 'blob'`：不设置时按响应 `Content-Type` 推断（`application/octet-stream`、`image/*`、`video/*`、`audio/*`、`application/pdf` 推断为 `blob`）；需要稳定类型时显式指定。
 - 终止有两种来源且 `code` 不同：`timeout` 到期为 `'TIMEOUT'`（`message` 为 `'请求超时'`），`signal` 中止为 `'ABORTED'`（`message` 为 `'请求被中止'`）；错误分流时两者都要处理。
 - 非 2xx 响应同样抛 `HTTPError`（`code: 'NETWORK'`），已下载部分的进度回调会先触发，错误体在 `error.response.body`。

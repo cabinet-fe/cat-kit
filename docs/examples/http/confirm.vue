@@ -45,7 +45,7 @@ const logs = ref<string[]>([])
 function ConfirmDeletePlugin(): ClientPlugin {
   return {
     name: 'confirm-delete',
-    async beforeRequest(url, config) {
+    async beforeRequest({ config }) {
       if (config.method === 'DELETE') {
         try {
           await Dialog({
@@ -61,7 +61,7 @@ function ConfirmDeletePlugin(): ClientPlugin {
         }
       }
     },
-    afterRespond(response) {
+    afterRespond({ response }) {
       addLog(`✅ 删除成功: ${response.code}`)
       return response
     }

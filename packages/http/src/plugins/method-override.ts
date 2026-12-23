@@ -1,4 +1,4 @@
-import type { HTTPClientPlugin, PluginHookResult, RequestMethod, RequestConfig } from '../types'
+import type { HTTPClientPlugin, PluginHookResult, RequestMethod } from '../types'
 
 /**
  * 方法重写插件配置

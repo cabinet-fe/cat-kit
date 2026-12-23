@@ -53,7 +53,7 @@ export interface ClientConfig {
   headers?: Record<string, string>
   /** 是否随请求发送凭证（Cookie / HTTP 认证 / TLS 客户端证书）。默认 true；false 时不发送 */
   credentials?: boolean
-  /** 构造时注册的插件，数组顺序即执行顺序；同名插件抛 code 'PLUGIN' */
+  /** 构造时注册的插件，数组顺序即执行顺序；缺失非空 name 或同名插件抛 code 'PLUGIN' */
   plugins?: HTTPClientPlugin[]
   /** 自定义引擎实例。默认：全局 fetch 可用时用 FetchEngine，否则用 XHREngine */
   engine?: HttpEngine
@@ -93,7 +93,7 @@ export interface RequestConfig {
   timeout?: number
   /** 单次请求是否发送凭证。默认 true */
   credentials?: boolean
-  /** 响应类型。未设置时按响应 Content-Type 推断：application/json → json，text/* → text，image/ video/ audio/ application/octet-stream application/pdf → blob，其余 text */
+  /** 响应类型。未设置时按响应 Content-Type 推断：application/json 与 +json → json，text/* → text，image/ video/ audio/ application/octet-stream application/pdf → blob，其余 text */
   responseType?: 'json' | 'text' | 'blob' | 'arraybuffer'
   /** 单次请求终止信号 */
   signal?: AbortSignal
@@ -134,13 +134,12 @@ export interface ProgressInfo {
 
 export type HttpErrorCode =
   | 'TIMEOUT' // 请求超时（timeout 到期）
-  | 'ABORTED' // 请求被中止（signal 中止或 abort()）
+  | 'ABORTED' // 请求被中止（signal 中止、自定义 reason、AbortSignal.timeout() 或 abort()）
   | 'NETWORK' // 网络错误或非 2xx 状态码
-  | 'PARSE' // 响应 JSON 解析失败（FetchEngine；XHREngine 抛原生 SyntaxError）
+  | 'PARSE' // 响应 JSON 解析失败（FetchEngine 与 XHREngine 均抛此错误）
   | 'AUTH' // Token 插件判定刷新令牌已过期
   | 'PLUGIN' // 插件注册校验失败
   | 'UNKNOWN' // 类型联合预留值，内置代码当前不抛出
-  | 'RETRY_LIMIT_EXCEEDED' // 类型联合预留值，内置代码当前不抛出
 
 export interface HTTPErrorOptions<T = any> {
   code: HttpErrorCode
@@ -257,14 +256,14 @@ export class XHREngine extends HttpEngine {
 | `timeout` | `number` | `0` | 否 | 毫秒；`0` 表示不超时；超时抛 `code: 'TIMEOUT'` |
 | `headers` | `Record<string, string>` | 无 | 否 | 与单次请求 `headers` 合并，同名键以单次请求为准 |
 | `credentials` | `boolean` | `true` | 否 | `false` 时 fetch 层为 `credentials: 'omit'`、XHR 层为 `withCredentials: false` |
-| `plugins` | `HTTPClientPlugin[]` | `[]` | 否 | 数组顺序即执行顺序；重复 `name` 抛 `code: 'PLUGIN'` |
+| `plugins` | `HTTPClientPlugin[]` | `[]` | 否 | 数组顺序即执行顺序；缺失非空 `name`（含纯空白）或重复 `name` 抛 `code: 'PLUGIN'` |
 | `engine` | `HttpEngine` | 按 `fetch` 可用性自动选择 | 否 | 传入后该实例全部请求经此引擎；`group()` 父子共享同一实例 |
-| `responseType` | `'json' \| 'text' \| 'blob' \| 'arraybuffer'` | 按 Content-Type 推断 | 否 | 推断规则：`application/json` → json，`text/*` → text，`application/octet-stream`、`image/*`、`video/*`、`audio/*`、`application/pdf` → blob，其余 → text |
+| `responseType` | `'json' \| 'text' \| 'blob' \| 'arraybuffer'` | 按 Content-Type 推断 | 否 | 推断规则：`application/json` 及 `+json` 类型 → json，`text/*` → text，`application/octet-stream`、`image/*`、`video/*`、`audio/*`、`application/pdf` → blob，其余 → text；`blob` 保留响应 `Content-Type` |
 | `signal` | `AbortSignal` | 无 | 否 | 客户端级默认信号；单次请求传 `signal` 时覆盖 |
 | `onUploadProgress` | `(info: ProgressInfo) => void` | 无 | 否 | 仅 `XHREngine` 生效 |
 | `onDownloadProgress` | `(info: ProgressInfo) => void` | 无 | 否 | `FetchEngine` 需响应体支持流式读取，`total` 取自 `content-length`，缺失时为 `0` |
 | `xsrfCookieName` | `string` | `'XSRF-TOKEN'` | 否 | 仅浏览器环境且同域请求生效；Cookie 不存在时跳过 |
-| `xsrfHeaderName` | `string` | `'X-XSRF-TOKEN'` | 否 | 仅浏览器环境且同域请求生效；Cookie 不存在时跳过 |
+| `xsrfHeaderName` | `string` | `'X-XSRF-TOKEN'` | 否 | 仅浏览器环境且同域请求生效；Cookie 不存在或请求头已显式设置同名头（大小写不敏感）时跳过 |
 
 ### RequestConfig
 
@@ -293,7 +292,7 @@ export class XHREngine extends HttpEngine {
 - `delete<T>(url, config?)`、`head<T>(url, config?)`、`options<T>(url, config?)`：`config` 不含 `method`。
 - `abort()`：同步，无返回值。调用当前引擎的 `abort()`，中止该引擎上全部在途请求；`group()` 父子共享引擎，任一方调用都影响全部。
 - `group(prefix)`：同步，返回新的 `HTTPClient`。前缀拼接在父前缀之后；继承 `origin` / `timeout` / `credentials` / `headers` / `engine` / `responseType` / `signal` / 进度回调 / XSRF 配置；插件经父链动态继承（父之后注册的插件对子生效），子注册的插件不影响父。
-- `registerPlugin(plugin)`：同步，无返回值。`plugin` 为 `null`、缺 `name`、`name` 为空串时抛 `HTTPError('插件必须提供非空 name 字段', { code: 'PLUGIN' })`；`name` 与自身或父链已有插件重复时抛 `HTTPError('插件名称冲突: <name>', { code: 'PLUGIN' })`。
+- `registerPlugin(plugin)`：同步，无返回值。`plugin` 为 `null`、缺 `name`、`name` 为空串或纯空白时抛 `HTTPError('插件必须提供非空 name 字段', { code: 'PLUGIN' })`；`name` 与自身或父链已有插件重复时抛 `HTTPError('插件名称冲突: <name>', { code: 'PLUGIN' })`。构造时传入 `config.plugins` 执行相同校验。
 - `getEngine()`：同步，返回当前引擎实例。
 
 错误码与触发条件（`HTTPError.message` 为报错原文）：
@@ -303,11 +302,11 @@ export class XHREngine extends HttpEngine {
 | `'NETWORK'` | `请求失败，状态码: <status>` | HTTP 状态码非 2xx；`error.response` 携带已解析的响应体 |
 | `'NETWORK'` | `网络错误` | fetch / XHR 层请求失败；无 `response` |
 | `'TIMEOUT'` | `请求超时` | `timeout > 0` 且在时限内未收到响应 |
-| `'ABORTED'` | `请求被中止` | `signal` 已中止或被中止、或调用 `abort()` |
-| `'PARSE'` | `响应解析失败` | FetchEngine 下 JSON 解析失败；XHREngine 下同场景抛原生 `SyntaxError` |
-| `'PLUGIN'` | `插件必须提供非空 name 字段`、`插件名称冲突: <name>` | `registerPlugin` 校验失败 |
+| `'ABORTED'` | `请求被中止` | `signal` 已中止或被中止（含自定义 reason 与 `AbortSignal.timeout()`）、或调用 `abort()` |
+| `'PARSE'` | `响应解析失败` | `FetchEngine` 与 `XHREngine` 下 JSON 解析失败，`error.response` 携带原始文本与响应头 |
+| `'PLUGIN'` | `插件必须提供非空 name 字段`、`插件名称冲突: <name>` | 构造 `config.plugins` 或 `registerPlugin` 校验失败 |
 
-URL 拼接规则：相对 `url` 先与 `prefix` 拼接（`joinUrlPath` 语义，多余斜杠合并为单个 `/`），再拼 `origin`（去掉末尾斜杠）；`query` 序列化后以 `?` 或 `&` 追加；已编码的路径保持原样不转码。
+URL 拼接规则：先只对相对 `url` 的路径部分（不含 `?query` / `#hash`）与 `prefix` 拼接（`joinUrlPath` 语义，不破坏 query 中的 `https://`），再拼 `origin`（去掉末尾斜杠，路径缺前导 `/` 时自动补齐）；`beforeRequest` 执行完成后，将 `config.query` 序列化并以 `?` 或 `&` 追加（URL 含 `#hash` 时插在 `#` 之前）；已编码的路径保持原样不转码。单次请求配置与客户端默认配置合并时，显式传入的 `undefined` 不会覆盖客户端默认值。
 
 ## 典型示例
 
@@ -405,8 +404,8 @@ api.abort()
 > - `group()` 父子共享同一引擎实例：任一方 `abort()` 会中止该引擎上的全部在途请求。
 > - `method` 只接受 `RequestMethod` 的大写枚举值：`'GET'` / `'POST'` / `'PUT'` / `'DELETE'` / `'PATCH'` / `'HEAD'` / `'OPTIONS'`。
 > - `timeout` 默认 `0` 即不超时；`FetchEngine` 忽略 `onUploadProgress`，上传进度须用 `XHREngine`。
-> - JSON 解析失败时 `FetchEngine` 抛 `HTTPError`（`code: 'PARSE'`），`XHREngine` 抛原生 `SyntaxError`；用 `instanceof HTTPError` 判断时不要漏掉后者。
-> - 同域请求会自动把 Cookie `XSRF-TOKEN` 写入请求头 `X-XSRF-TOKEN`（名称可配）；跨域请求与 Node 环境不做此注入。
+> - JSON 解析失败时 `FetchEngine` 与 `XHREngine` 均抛出 `HTTPError`（`code: 'PARSE'`），`error.response.body` 为原始响应文本；`XHREngine` 显式指定 `responseType: 'json'` 时由浏览器原生解析，非法 JSON 返回 `null`。
+> - 同域请求会自动把 Cookie `XSRF-TOKEN` 写入请求头 `X-XSRF-TOKEN`（名称可配）；请求头已显式设置同名头（大小写不敏感）时不会覆盖；跨域请求与 Node 环境不做此注入。
 
 ## 常见问题
 

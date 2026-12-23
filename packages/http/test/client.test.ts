@@ -1,4 +1,5 @@
-import { HTTPClient, HTTPError, mergeRequestConfig } from '@cat-kit/http'
+import { HTTPClient, HTTPError, HttpEngine, TokenPlugin, mergeRequestConfig } from '@cat-kit/http'
+import type { HTTPResponse, RequestConfig } from '@cat-kit/http'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 
 // Mock 全局 fetch
@@ -503,6 +504,55 @@ describe('HTTPClient', () => {
         expect.any(Object)
       )
     })
+
+    it('origin 拼接无前导斜杠的 prefix 时补上斜杠', async () => {
+      const client = new HTTPClient('api', { origin: 'https://example.com/' })
+      await client.get('users')
+
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/api/users', expect.any(Object))
+    })
+
+    it('URL query 中的 https:// 不被破坏', async () => {
+      const client = new HTTPClient('/api')
+      await client.get('/search?redirect=https://example.com/cb')
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/search?redirect=https://example.com/cb',
+        expect.any(Object)
+      )
+    })
+
+    it('beforeRequest 修改 config.query 会生效', async () => {
+      const client = new HTTPClient('/api', {
+        plugins: [
+          {
+            name: 'add-query',
+            beforeRequest({ config }) {
+              return { config: { ...config, query: { ...config.query, injected: '1' } } }
+            }
+          }
+        ]
+      })
+
+      await client.get('/users', { query: { page: '2' } })
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/users?page=2&injected=1'),
+        expect.any(Object)
+      )
+    })
+
+    it('URL 带 #hash 时 query 插入到 # 之前', async () => {
+      const client = new HTTPClient('/api')
+      await client.get('/page?x=1#section', { query: { y: '2' } })
+
+      expect(mockFetch).toHaveBeenCalledWith('/api/page?x=1&y=2#section', expect.any(Object))
+
+      mockFetch.mockClear()
+      await client.get('/page#section', { query: { y: '2' } })
+
+      expect(mockFetch).toHaveBeenCalledWith('/api/page?y=2#section', expect.any(Object))
+    })
   })
 
   describe('signal 与超时', () => {
@@ -650,6 +700,43 @@ describe('HTTPClient', () => {
 
       const [, init] = mockFetch.mock.calls[0] as [string, RequestInit]
       const h = init.headers as Record<string, string>
+      expect(h['X-XSRF-TOKEN']).toBeUndefined()
+    })
+
+    it('cookie 非法编码时不崩溃并回退原始值', async () => {
+      // @ts-expect-error mock location
+      globalThis.location = {
+        protocol: 'https:',
+        host: 'example.com',
+        href: 'https://example.com/'
+      }
+      // @ts-expect-error mock document
+      globalThis.document = { cookie: 'XSRF-TOKEN=%E0%A4%A' }
+
+      const client = new HTTPClient()
+      await client.get('/api')
+
+      const [, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+      const h = init.headers as Record<string, string>
+      expect(h['X-XSRF-TOKEN']).toBe('%E0%A4%A')
+    })
+
+    it('已显式设置 XSRF 头（不同大小写）时不覆盖', async () => {
+      // @ts-expect-error mock location
+      globalThis.location = {
+        protocol: 'https:',
+        host: 'example.com',
+        href: 'https://example.com/'
+      }
+      // @ts-expect-error mock document
+      globalThis.document = { cookie: 'XSRF-TOKEN=from-cookie' }
+
+      const client = new HTTPClient()
+      await client.get('/api', { headers: { 'x-xsrf-token': 'manual' } })
+
+      const [, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+      const h = init.headers as Record<string, string>
+      expect(h['x-xsrf-token']).toBe('manual')
       expect(h['X-XSRF-TOKEN']).toBeUndefined()
     })
   })
@@ -809,6 +896,157 @@ describe('HTTPClient', () => {
         '/api/v1/users',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
+    })
+
+    it('getRequestConfig 传入 undefined 不覆盖客户端默认值', async () => {
+      const controller = new AbortController()
+      const onDownloadProgress = vi.fn()
+      const onUploadProgress = vi.fn()
+
+      let capturedUrl = ''
+      let capturedConfig: RequestConfig | undefined
+      class CaptureEngine extends HttpEngine {
+        async request<T = any>(url: string, config: RequestConfig = {}): Promise<HTTPResponse<T>> {
+          capturedUrl = url
+          capturedConfig = config
+          return { body: null as T, code: 200, headers: {} }
+        }
+        abort(): void {}
+      }
+      const engine = new CaptureEngine()
+
+      const client = new HTTPClient('/api', {
+        engine,
+        timeout: 5000,
+        credentials: false,
+        headers: { 'X-Default': '1' },
+        responseType: 'text',
+        signal: controller.signal,
+        onUploadProgress,
+        onDownloadProgress,
+        xsrfCookieName: 'X-CSRF',
+        xsrfHeaderName: 'X-CSRF-Token'
+      })
+
+      await client.get('/users', {
+        timeout: undefined,
+        credentials: undefined,
+        headers: undefined,
+        responseType: undefined,
+        signal: undefined,
+        onUploadProgress: undefined,
+        onDownloadProgress: undefined,
+        xsrfCookieName: undefined,
+        xsrfHeaderName: undefined
+      })
+
+      expect(capturedUrl).toBe('/api/users')
+      expect(capturedConfig).toMatchObject({
+        timeout: 5000,
+        credentials: false,
+        responseType: 'text',
+        signal: controller.signal,
+        onUploadProgress,
+        onDownloadProgress,
+        xsrfCookieName: 'X-CSRF',
+        xsrfHeaderName: 'X-CSRF-Token',
+        headers: { 'X-Default': '1' }
+      })
+    })
+
+    it('成功路径 afterRespond 抛带 response 的 HTTPError 不重入 afterRespond 且触发 onError', async () => {
+      const afterRespond = vi.fn(() => {
+        throw new HTTPError('bad respond', {
+          code: 'PARSE',
+          response: { body: null, code: 404, headers: {} }
+        })
+      })
+      const onError = vi.fn()
+
+      const client = new HTTPClient('', {
+        plugins: [
+          { name: 'throw-after', afterRespond },
+          { name: 'on-error', onError }
+        ]
+      })
+
+      await expect(client.get('/x')).rejects.toMatchObject({ message: 'bad respond' })
+      expect(afterRespond).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledTimes(1)
+    })
+
+    it('TokenPlugin 重试仍 401 时 onError 只触发一次', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 401,
+        headers: new Headers([['content-type', 'application/json']]),
+        text: async () => '{}',
+        blob: async () => new Blob(),
+        arrayBuffer: async () => new ArrayBuffer(8)
+      })
+      const onError = vi.fn()
+
+      const client = new HTTPClient('', {
+        plugins: [
+          TokenPlugin({
+            getter: () => 'access',
+            onRefresh: async () => {},
+            shouldRefresh: (res) => res.code === 401,
+            maxRetries: 1
+          }),
+          { name: 'on-error', onError }
+        ]
+      })
+
+      await expect(client.get('/secure')).rejects.toMatchObject({ name: 'HTTPError' })
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(onError).toHaveBeenCalledTimes(1)
+    })
+
+    it('TokenPlugin 401 重试成功后下游 afterRespond 只执行一次', async () => {
+      let call = 0
+      mockFetch.mockImplementation(() => {
+        call += 1
+        if (call === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 401,
+            headers: new Headers([['content-type', 'application/json']]),
+            text: async () => '{}',
+            blob: async () => new Blob(),
+            arrayBuffer: async () => new ArrayBuffer(8)
+          })
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers([['content-type', 'application/json']]),
+          text: async () => '{"message":"ok"}',
+          blob: async () => new Blob(),
+          arrayBuffer: async () => new ArrayBuffer(8)
+        })
+      })
+
+      const transformAfter = vi.fn(async ({ response }: { response: HTTPResponse }) => ({
+        ...response,
+        body: { ...response.body, transformed: true }
+      }))
+
+      const client = new HTTPClient('', {
+        plugins: [
+          TokenPlugin({
+            getter: () => 'access',
+            onRefresh: async () => {},
+            shouldRefresh: (res) => res.code === 401
+          }),
+          { name: 'transform', afterRespond: transformAfter }
+        ]
+      })
+
+      const res = await client.get('/secure')
+      expect(res.code).toBe(200)
+      expect(res.body).toEqual({ message: 'ok', transformed: true })
+      expect(transformAfter).toHaveBeenCalledTimes(1)
     })
   })
 })

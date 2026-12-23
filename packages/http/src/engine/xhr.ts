@@ -44,6 +44,8 @@ export class XHREngine extends HttpEngine {
         config.signal.addEventListener('abort', onSignalAbort)
       }
 
+      xhr.open(method, url, true)
+
       xhr.timeout = timeout
       xhr.responseType = (responseType || 'arraybuffer') as XMLHttpRequestResponseType
       xhr.withCredentials = credentials
@@ -68,24 +70,45 @@ export class XHREngine extends HttpEngine {
         const inferredType = responseType || inferResponseType(contentType || null)
 
         let body: T
-        if (!responseType) {
-          const buffer = xhr.response as ArrayBuffer
-          if (buffer instanceof ArrayBuffer) {
-            if (inferredType === 'json') {
-              const text = new TextDecoder().decode(buffer)
-              body = text ? (JSON.parse(text) as T) : (null as T)
-            } else if (inferredType === 'text') {
-              body = new TextDecoder().decode(buffer) as T
-            } else if (inferredType === 'blob') {
-              body = new Blob([buffer]) as T
+        try {
+          if (!responseType) {
+            const buffer = xhr.response as ArrayBuffer
+            if (buffer instanceof ArrayBuffer) {
+              if (inferredType === 'json') {
+                const text = new TextDecoder().decode(buffer)
+                body = text ? (JSON.parse(text) as T) : (null as T)
+              } else if (inferredType === 'text') {
+                body = new TextDecoder().decode(buffer) as T
+              } else if (inferredType === 'blob') {
+                body = (
+                  contentType ? new Blob([buffer], { type: contentType }) : new Blob([buffer])
+                ) as T
+              } else {
+                body = buffer as T
+              }
             } else {
-              body = buffer as T
+              body = xhr.response as T
             }
           } else {
             body = xhr.response as T
           }
-        } else {
-          body = xhr.response as T
+        } catch (error) {
+          const text =
+            xhr.response instanceof ArrayBuffer
+              ? new TextDecoder().decode(xhr.response)
+              : typeof xhr.response === 'string'
+                ? xhr.response
+                : String(xhr.response ?? '')
+          reject(
+            new HTTPError('响应解析失败', {
+              code: 'PARSE',
+              url,
+              config,
+              response: { body: text, code: xhr.status, headers: parsedHeaders, raw: xhr },
+              cause: error
+            })
+          )
+          return
         }
 
         const response: HTTPResponse<T> = {
@@ -120,8 +143,6 @@ export class XHREngine extends HttpEngine {
       xhr.ontimeout = () => {
         reject(new HTTPError('请求超时', { code: 'TIMEOUT', url, config }))
       }
-
-      xhr.open(method, url, true)
 
       this.sendHeaders(xhr, headers)
 

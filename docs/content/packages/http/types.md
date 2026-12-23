@@ -68,7 +68,7 @@ type AliasRequestConfig = Omit<RequestConfig, 'method'>
 interface HTTPResponse<T = any> {
   body: T
   code: number
-  headers: Record<string, string | string[]>
+  headers: Record<string, string>
   raw?: Response | any
 }
 
@@ -94,7 +94,6 @@ type HttpErrorCode =
   | 'PARSE'
   | 'AUTH'
   | 'UNKNOWN'
-  | 'RETRY_LIMIT_EXCEEDED'
   | 'PLUGIN'
 ```
 
@@ -106,6 +105,11 @@ type HttpErrorCode =
 interface PluginHookResult {
   url?: string
   config?: RequestConfig
+}
+
+interface BeforeRequestContext {
+  url: string
+  config: RequestConfig
 }
 
 interface AfterRespondContext {
@@ -125,7 +129,7 @@ interface RequestContext {
 interface HTTPClientPlugin {
   name: string
   beforeRequest?(
-    context: { url: string; config: RequestConfig }
+    context: BeforeRequestContext
   ): Promise<PluginHookResult | void> | PluginHookResult | void
   afterRespond?(
     context: AfterRespondContext

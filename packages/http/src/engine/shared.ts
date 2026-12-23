@@ -14,21 +14,21 @@ export function hasContentType(headers: Record<string, string>): boolean {
 
 /**
  * 根据响应 Content-Type 头推断合适的解析类型
- * - 未传入或无法识别时默认返回 'json'
+ * - 未传入或无法识别时默认返回 'text'
  */
 export function inferResponseType(
   contentType: string | null
 ): NonNullable<RequestConfig['responseType']> {
   if (!contentType) return 'text'
-  const ct = contentType.toLowerCase()
-  if (ct.includes('application/json')) return 'json'
-  if (ct.startsWith('text/')) return 'text'
+  const mime = contentType.toLowerCase().split(';', 1)[0]!.trim()
+  if (mime === 'application/json' || mime.endsWith('+json')) return 'json'
+  if (mime.startsWith('text/')) return 'text'
   if (
-    ct.includes('application/octet-stream') ||
-    ct.startsWith('image/') ||
-    ct.startsWith('video/') ||
-    ct.startsWith('audio/') ||
-    ct.includes('application/pdf')
+    mime === 'application/octet-stream' ||
+    mime.startsWith('image/') ||
+    mime.startsWith('video/') ||
+    mime.startsWith('audio/') ||
+    mime === 'application/pdf'
   ) {
     return 'blob'
   }
