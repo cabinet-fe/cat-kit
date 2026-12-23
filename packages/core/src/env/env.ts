@@ -9,8 +9,33 @@
  *
  * @returns 'browser' | 'node' | 'unknown'
  */
+interface BrowserNavigatorLike {
+  userAgent: string
+  maxTouchPoints?: number
+  msMaxTouchPoints?: number
+}
+
+interface BrowserWindowLike {
+  navigator: BrowserNavigatorLike
+}
+
+interface NodeProcessLike {
+  platform: string
+  version: string
+}
+
+type EnvGlobalThis = typeof globalThis & {
+  window?: BrowserWindowLike
+  navigator?: BrowserNavigatorLike
+  process?: NodeProcessLike
+}
+
+function getEnvGlobal(): EnvGlobalThis {
+  return globalThis as EnvGlobalThis
+}
+
 export function getRuntime(): 'browser' | 'node' | 'unknown' {
-  const g = globalThis as typeof globalThis & { window?: unknown; process?: unknown }
+  const g = getEnvGlobal()
   if (typeof g.window !== 'undefined') {
     return 'browser'
   }
@@ -46,8 +71,9 @@ export type OSType = 'Windows' | 'Linux' | 'MacOS' | 'Android' | 'iOS' | 'Unknow
  * @returns 操作系统类型
  */
 export function getOSType(): OSType {
-  if (isInBrowser()) {
-    const userAgent = window.navigator.userAgent.toLowerCase()
+  const g = getEnvGlobal()
+  if (isInBrowser() && g.window) {
+    const userAgent = g.window.navigator.userAgent.toLowerCase()
 
     // 移动设备检测
     if (/android/i.test(userAgent)) {
@@ -72,8 +98,8 @@ export function getOSType(): OSType {
     }
   }
 
-  if (isInNode()) {
-    const platform = process.platform
+  if (isInNode() && g.process) {
+    const platform = g.process.platform
 
     if (platform === 'win32') {
       return 'Windows'
@@ -105,8 +131,9 @@ export type DeviceType = 'Mobile' | 'Desktop' | 'Tablet' | 'Unknown'
  * @returns 设备类型
  */
 export function getDeviceType(): DeviceType {
-  if (isInBrowser()) {
-    const userAgent = window.navigator.userAgent.toLowerCase()
+  const g = getEnvGlobal()
+  if (isInBrowser() && g.window) {
+    const userAgent = g.window.navigator.userAgent.toLowerCase()
 
     // 检测是否为移动设备
     if (/android|webos|iphone|ipod|blackberry|iemobile|opera mini/i.test(userAgent)) {
@@ -139,11 +166,12 @@ export type BrowserType = 'Chrome' | 'Firefox' | 'Safari' | 'Edge' | 'IE' | 'Ope
  * @returns 浏览器类型
  */
 export function getBrowserType(): BrowserType {
-  if (!isInBrowser()) {
+  const g = getEnvGlobal()
+  if (!isInBrowser() || !g.window) {
     return 'Unknown'
   }
 
-  const userAgent = window.navigator.userAgent
+  const userAgent = g.window.navigator.userAgent
 
   if (/Edge/i.test(userAgent)) {
     return 'Edge'
@@ -177,11 +205,12 @@ export function getBrowserType(): BrowserType {
  * @returns 浏览器版本号或 null
  */
 export function getBrowserVersion(): string | null {
-  if (!isInBrowser()) {
+  const g = getEnvGlobal()
+  if (!isInBrowser() || !g.window) {
     return null
   }
 
-  const userAgent = window.navigator.userAgent
+  const userAgent = g.window.navigator.userAgent
   const browserType = getBrowserType()
 
   let match: RegExpMatchArray | null = null
@@ -239,14 +268,16 @@ export function isDesktop(): boolean {
  * @returns 是否支持触摸事件
  */
 export function isTouchDevice(): boolean {
-  if (!isInBrowser()) {
+  const g = getEnvGlobal()
+  if (!isInBrowser() || !g.window) {
     return false
   }
 
+  const nav = g.navigator ?? g.window.navigator
   return (
-    'ontouchstart' in window ||
-    navigator.maxTouchPoints > 0 ||
-    (navigator as any).msMaxTouchPoints > 0
+    'ontouchstart' in g.window ||
+    (nav.maxTouchPoints ?? 0) > 0 ||
+    (nav.msMaxTouchPoints ?? 0) > 0
   )
 }
 
@@ -255,11 +286,12 @@ export function isTouchDevice(): boolean {
  * @returns Node.js 版本或 null
  */
 export function getNodeVersion(): string | null {
-  if (!isInNode()) {
+  const g = getEnvGlobal()
+  if (!isInNode() || !g.process) {
     return null
   }
 
-  return process.version.slice(1) // 移除版本号前的 'v'
+  return g.process.version.slice(1) // 移除版本号前的 'v'
 }
 
 export type EnvironmentSummary =

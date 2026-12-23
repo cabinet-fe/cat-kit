@@ -1004,7 +1004,7 @@ export class Virtualizer {
 
     const currentDom = el ? readScrollOffset(el, this.horizontal) : null
     if (target === this.offset && (currentDom === null || currentDom === target)) return this
-    if (el) writeScroll(el, this.horizontal, target, behavior)
+    if (el) writeScroll(el, this.horizontal, target, behavior ?? 'auto')
     this.offset = target
     this.recompute()
     return this

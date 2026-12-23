@@ -1,6 +1,15 @@
 import { isInNode } from '../env/env'
 import { isEmpty } from './type'
 
+interface BufferConstructorLike {
+  from(data: string, encoding?: string): Uint8Array
+  from(data: Uint8Array): { toString(encoding?: string): string }
+}
+
+function getNodeBuffer(): BufferConstructorLike | undefined {
+  return (globalThis as typeof globalThis & { Buffer?: BufferConstructorLike }).Buffer
+}
+
 /** 定义转换方法的类型 */
 type TransformMethod = (val: any) => any
 
@@ -19,7 +28,10 @@ export function str2u8a(data: string): Uint8Array {
     return new TextEncoder().encode(data)
   }
   if (isInNode()) {
-    return new Uint8Array(Buffer.from(data, 'utf-8'))
+    const NodeBuffer = getNodeBuffer()
+    if (NodeBuffer) {
+      return new Uint8Array(NodeBuffer.from(data, 'utf-8'))
+    }
   }
   throw new Error('不支持的转换')
 }
@@ -38,7 +50,10 @@ export function u8a2str(data: Uint8Array): string {
     return new TextDecoder().decode(data)
   }
   if (isInNode()) {
-    return Buffer.from(data).toString('utf-8')
+    const NodeBuffer = getNodeBuffer()
+    if (NodeBuffer) {
+      return NodeBuffer.from(data).toString('utf-8')
+    }
   }
   throw new Error('不支持的转换')
 }
@@ -86,8 +101,9 @@ export function hex2u8a(hex: string): Uint8Array {
 export function base642u8a(base64: string): Uint8Array {
   if (!base64) return new Uint8Array(0)
 
-  if (isInNode() && typeof Buffer !== 'undefined') {
-    return new Uint8Array(Buffer.from(base64, 'base64'))
+  const NodeBuffer = getNodeBuffer()
+  if (isInNode() && NodeBuffer) {
+    return new Uint8Array(NodeBuffer.from(base64, 'base64'))
   }
 
   if (typeof atob === 'function') {
@@ -111,8 +127,9 @@ export function base642u8a(base64: string): Uint8Array {
 export function u8a2base64(u8a: Uint8Array): string {
   if (!u8a.length) return ''
 
-  if (isInNode() && typeof Buffer !== 'undefined') {
-    return Buffer.from(u8a).toString('base64')
+  const NodeBuffer = getNodeBuffer()
+  if (isInNode() && NodeBuffer) {
+    return NodeBuffer.from(u8a).toString('base64')
   }
 
   if (typeof btoa === 'function') {
