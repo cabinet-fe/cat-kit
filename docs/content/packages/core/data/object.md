@@ -58,6 +58,21 @@ const omitted = obj.omit(['age', 'email'])
 // { id: 1, name: 'Alice' }
 ```
 
+### 路径取值与赋值
+
+```typescript
+import { o } from '@cat-kit/core'
+
+const data: Record<string, any> = { user: { name: 'Alice' }, empty: null }
+
+o(data).get('user.name') // 'Alice'
+o(data).get('missing.path') // undefined（静默返回，不输出控制台警告）
+o(data).get('empty.name') // undefined（中间节点为空时同样静默返回）
+
+o(data).set('user.age', 25)
+// data.user 变为 { name: 'Alice', age: 25 }
+```
+
 ### 对象继承
 
 ```typescript

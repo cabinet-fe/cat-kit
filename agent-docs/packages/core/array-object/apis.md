@@ -105,7 +105,7 @@ interface CatObject<O extends Record<string, any>> {
 | `each` | `callback` | `(key, value) => void` | — | 是 | 含继承的可枚举属性（`for...in` 语义） |
 | `pick` / `omit` | `keys` | `(keyof O)[]` | — | 是 | 返回新对象，原对象不变 |
 | `extend` / `deepExtend` / `merge` | `source` | `Record<string, any>` 或其数组 | — | 是 | 修改原对象并返回 `raw`；数组形式按顺序逐个应用 |
-| `get` | `prop` | `string \| string[]` | — | 是 | 字符串按 `.` 拆分；中间节点为 `null` / `undefined` 时 `console.warn` 并返回 `undefined` |
+| `get` | `prop` | `string \| string[]` | — | 是 | 字符串按 `.` 拆分；中间节点为 `null` / `undefined` 时静默返回 `undefined`，不输出控制台警告 |
 | `set` | `prop` / `value` | `string` / `any` | — | 是 | 中间节点不存在时创建 `{}`；返回最内层容器对象，不是 `raw` |
 
 ## 方法与事件
@@ -172,5 +172,5 @@ console.log(deep.nested) // => { x: 1, y: 9 }（z 不新增）
 > - `extend` / `deepExtend` 只更新目标已有键、跳过 `null` / `undefined` 源值；`merge` 才会新增键。三者都修改并返回原对象，`pick` / `omit` 才返回新对象。
 > - `union` 按 `Set` 同值语义去重（对象按引用），对象数组按字段去重必须用 `unionBy`。
 > - `o().set` 的返回值是最内层容器对象，不是被包装对象；继续链式调用请用 `o()` 重新包装。
-> - `o().get` 在中间节点为空时 `console.warn` 后返回 `undefined`，不抛错。
+> - `o().get` 在中间节点为空时静默返回 `undefined`（v1.3.1 起不再 `console.warn`），不抛错；单段与多段路径行为一致。
 > - `isEmpty`（string-type 模块）仅指 `null` / `undefined`，空字符串与 `0` 不是空值。

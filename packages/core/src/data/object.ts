@@ -203,10 +203,7 @@ class CatObject<O extends Record<string, any>, K extends keyof O = keyof O> {
 
     for (let i = 0; i < propPath.length - 1; i++) {
       ret = ret?.[propPath[i]!];
-      if (isEmpty(ret)) {
-        console.warn(`${prop}访问中断`);
-        return undefined;
-      }
+      if (isEmpty(ret)) return undefined;
     }
 
     return ret?.[propPath[propPath.length - 1]!] as T | undefined;

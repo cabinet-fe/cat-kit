@@ -222,12 +222,13 @@ describe('对象工具函数', () => {
         expect(o(obj).get('a.b.c')).toBe('value')
       })
 
-      it('缺少路径时应该返回 undefined 而不是抛错', () => {
+      it('缺少路径时应该静默返回 undefined 而不是抛错', () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const obj = { a: {} }
 
-        expect(o(obj).get('a.missing.prop')).toBeUndefined()
-        expect(warnSpy).toHaveBeenCalled()
+        expect(o({ a: {} }).get('a.missing.prop')).toBeUndefined()
+        expect(o({}).get('a.b')).toBeUndefined()
+        expect(o({ a: null }).get('a.b')).toBeUndefined()
+        expect(warnSpy).not.toHaveBeenCalled()
 
         warnSpy.mockRestore()
       })
@@ -245,12 +246,13 @@ describe('对象工具函数', () => {
         expect(o(obj).get(['a', 'b', 'c'])).toBe('value')
       })
 
-      it('使用字符串数组形式且缺少路径时应该返回 undefined 而不是抛错', () => {
+      it('使用字符串数组形式且缺少路径时应该静默返回 undefined 而不是抛错', () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const obj = { a: {} }
 
-        expect(o(obj).get(['a', 'missing', 'prop'])).toBeUndefined()
-        expect(warnSpy).toHaveBeenCalledWith('a,missing,prop访问中断')
+        expect(o({ a: {} }).get(['a', 'missing', 'prop'])).toBeUndefined()
+        expect(o({}).get(['a', 'b'])).toBeUndefined()
+        expect(o({ a: undefined }).get(['a', 'b'])).toBeUndefined()
+        expect(warnSpy).not.toHaveBeenCalled()
 
         warnSpy.mockRestore()
       })
